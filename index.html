@@ -187,7 +187,7 @@ canvas#cvDraw{width:100%;aspect-ratio:3/4;border-radius:18px;background:#fffdf5;
 #view{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;background:linear-gradient(160deg,#2a0f63,#4b1290 60%,#6a0f6e);padding:calc(8px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px))}
 #view .vtop{width:100%;max-width:520px;display:flex;align-items:center;gap:8px;color:#fff}
 #view .vtop h2{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#view #back{padding:10px 14px;font-size:18px}
+#view #back{padding:10px 14px;font-size:18px}#view #sndB{padding:8px 11px;font-size:17px}
 #vvid{display:flex;gap:5px;align-items:center}
 #vvid video{position:static!important;inset:auto!important;height:66px!important;width:auto!important;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid #fff;background:#24124f;box-shadow:0 4px 10px rgba(0,0,0,.3)}
 #vvid #remoteV{height:88px!important;border-color:var(--yellow)}
@@ -412,7 +412,7 @@ html[data-skin=juicy] .lvlrow:has(#modeSeg){margin:-2px 0 12px}
     <div id="info2"></div>
     <div class="vtop vtop2"><button class="btn g" id="back2">←</button><h2 id="vtitle2"></h2></div>
   </div>
-  <div class="vtop"><button class="btn g" id="back">←</button><h2 id="vtitle"></h2><button class="btn g chatl" id="gChatB">💬</button><div id="vvid"></div></div>
+  <div class="vtop"><button class="btn g" id="back">←</button><button class="btn g" id="sndB" title="Музыка">🎵</button><h2 id="vtitle"></h2><button class="btn g chatl" id="gChatB">💬</button><div id="vvid"></div></div>
   <div class="score"><span class="you" id="lYou">🙂 Ты</span><b class="you" id="sYou">0</b><span>:</span><b class="bot" id="sBot">0</b><span class="bot" id="lBot">Бот 🤖</span></div>
   <div id="stageBox"><canvas id="cv"></canvas><div class="ov" id="ov"></div></div>
   <div id="info"></div>
@@ -5786,10 +5786,10 @@ function Session(sfx) {
       const b = botSide(), t = other(b), resFor = side => coop ? result : result === 'draw' ? 'draw' : ((side === 'you') === (result === 'win') ? 'win' : 'lose');
       const headFor = side => coop ? head : resFor(side) === 'win' ? TR('Победа!', 'You win!') + ' 🏆' : resFor(side) === 'lose' ? TR(`${hsName(other(side))} победил(а)`, `${hsName(other(side))} wins`) : TR('Ничья', 'Draw');
       const tx = S.hotTexts || [text, text];
-      setTimeout(() => { if (!S.running) S.overlay2([[resFor(b) === 'win' ? '🏆' : big, headFor(b), tx[0]], [resFor(t) === 'win' ? '🏆' : big, headFor(t), tx[1]]], [['🔁 ' + TR('Ещё раз', 'Again'), again, 'y'], ['← ' + TR('Игры', 'Games'), () => closeView(true), 'g']]); }, 450);
+      setTimeout(() => { if (!S.running) S.overlay2([[resFor(b) === 'win' ? '🏆' : big, headFor(b), tx[0]], [resFor(t) === 'win' ? '🏆' : big, headFor(t), tx[1]]], [['🔁 ' + TR('Ещё раз', 'Again'), again, 'y'], ['▶ ' + TR('Другая игра', 'Next game'), () => { if (Arcade.onNext) Arcade.onNext(cur && cur.n); else closeView(true); }, 'g']]); }, 450);
       return;
     }
-    setTimeout(() => { if (!S.running) S.overlay(big, head, text || '', [['🔁 ' + TR('Ещё раз', 'Again'), again, 'y'], ['← ' + TR('Игры', 'Games'), () => closeView(true), 'g']], true); }, 450);
+    setTimeout(() => { if (!S.running) S.overlay(big, head, text || '', [['🔁 ' + TR('Ещё раз', 'Again'), again, 'y'], ['▶ ' + TR('Другая игра', 'Next game'), () => { if (Arcade.onNext) Arcade.onNext(cur && cur.n); else closeView(true); }, 'g']], true); }, 450);
   };
   S.waitCard = () => S.overlay('⏳', TR('Ждём…', 'Waiting…'), TR(`${S.partner} запускает игру`, `${S.partner} is starting the game`), [['← ' + TR('Игры', 'Games'), () => closeView(true), 'g']]);
   S.overlay = (big, head, text, buttons, showSeries) => {
@@ -18964,6 +18964,13 @@ function remoteArc(n) {
   openArc(n, true);
   const gm = Arcade.games.find(x => x.n === n); if (gm) toast(T.picked(ptName(), gm.title));
 }
+// end-of-game menu: «Другая игра» opens the next game in the list (wraps around)
+Arcade.onNext = n => {
+  const list = Arcade.games.filter(G => !G.soon && (playMode() !== 'hotseat' || Arcade.supportsHotseat(G.n))).sort((a, b) => a.n - b.n);
+  if (!list.length) return;
+  const i = list.findIndex(G => G.n === n), nx = list[(i + 1) % list.length];
+  arcTap(nx.n);
+};
 function arcClose() { Arcade.close(); arcNet = false; moveVideo(false); renderVideo(); renderGrid(); }
 Arcade.send = m => send({ t: 'arc', m });
 Arcade.snapMs = 66;
@@ -20626,7 +20633,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202611095000';
+const APP_VERSION = '202612060100';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -22664,6 +22671,14 @@ function musPlay(id) {
   musEl = new Audio(tr0 + '.mp3?v=61'); musEl.loop = true; musEl.volume = .12; musEl.play().catch(() => {});
 }
 function musStop() { if (musEl) { try { musEl.pause(); } catch (e) {} musEl = null; } }
+// music on/off button in the game's top bar (only the music: game sounds and voices stay; same switch as in settings)
+function sndDraw() { const b = $('sndB'); if (b) { b.textContent = HDP.music ? '🎵' : '🔇'; b.title = HDP.music ? tr('Выключить музыку', 'Music off') : tr('Включить музыку', 'Music on'); } }
+$('sndB').onclick = () => {
+  HDP.music = !HDP.music; try { localStorage.setItem('duet-music', HDP.music ? '1' : '0'); } catch (e) {}
+  sndDraw(); try { hdRow(); } catch (e) {}
+  if (!HDP.music) musStop(); else { const c = Arcade.current(); if (c) musPlay('a' + c.n); }
+};
+sndDraw();
 // the clip plays over the game's «Play» card on both phones, then the music starts
 openArc = wrapFn('openArc', () => { const c = Arcade.current(); if (!c) return; const id = 'a' + c.n; if (!playIntro(id, () => musPlay(id))) musPlay(id); });
 openGame = wrapFn('openGame', a => { const id = a[0]; if (!playIntro(id, () => musPlay(id))) musPlay(id); });
