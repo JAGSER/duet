@@ -8034,7 +8034,7 @@ registerGame({
 registerGame({
   n: 12, id: 'race', flip: false, net: true, title: TR('Гонки', 'Race'), icon: '🏎️', mode: 'одновременно', bg: 'linear-gradient(135deg,#ff8a00,#e52e71)',
   desc: TR('Овальная трасса, 5 кругов', 'Oval track, 5 laps'),
-  help: TR('Держи палец впереди машины — она рулит к пальцу и сама газует. Не вылетай на бортик — это тормозит. 5 кругов.', 'Hold your finger ahead of the car: it steers toward it and speeds up on its own. Hitting the barrier slows you down. 5 laps.'),
+  help: TR('Держи палец впереди машины — она рулит к пальцу и сама газует. О бортик машина скользит, а соперника можно толкать: кто впереди, получает толчок вперёд. 5 кругов.', 'Hold your finger ahead of the car: it steers toward it and speeds up on its own. You slide along the barrier, and you can bump your rival: the car in front gets a push. 5 laps.'),
   make(api) {
     const { W, H, C } = api;
     const CX = W / 2, TY = 180, BY = 380, R = 120, HW = 40, STR = BY - TY, L = 2 * STR + 2 * Math.PI * R, LAPS = 5;
@@ -8084,10 +8084,18 @@ registerGame({
         if (cxp !== null) { nx = Math.sign(c.x - CX); ny = 0; } else { const l = Math.hypot(c.x - CX, c.y - cy) || 1; nx = (c.x - CX) / l; ny = (c.y - cy) / l; }
         const sg = Math.sign(d), over = Math.abs(d) - (HW - 8);
         c.x -= nx * sg * over; c.y -= ny * sg * over;
-        if (c.bump <= 0) {
-          c.v *= .55; c.bump = .25;
-          api.burst(c.x + nx * sg * 10, c.y + ny * sg * 10, '#ddd', 8, 90); api.sfx('bounce');
-          if (i === 0) { api.shake(4); api.vibrate(20); }
+        // slide along the barrier: drop only the part of the motion that goes into the wall, never stop the car
+        const wx = nx * sg, wy = ny * sg, hx = Math.cos(c.a), hy = Math.sin(c.a), into = hx * wx + hy * wy;
+        if (into > 0) {
+          let sx = hx - wx * into, sy = hy - wy * into;
+          if (Math.hypot(sx, sy) < .2) { const t = pOf(sOf(c.x, c.y) + 2), t0 = pOf(sOf(c.x, c.y)); sx = t.x - t0.x; sy = t.y - t0.y; } // head-on: turn along the track
+          c.a = Math.atan2(sy, sx);
+          c.v = Math.max(90, c.v * (1 - .3 * into));
+          if (c.bump <= 0 && into > .35) {
+            c.bump = .3;
+            api.burst(c.x + wx * 10, c.y + wy * 10, '#ffd23f', 8, 110); api.sfx('bounce');
+            if (i === 0) { api.shake(3); api.vibrate(15); }
+          }
         }
       }
       if (c.bump > 0) c.bump -= dt;
@@ -8125,13 +8133,23 @@ registerGame({
       const lead = b.prog - cars[0].prog;
       b.max = botMax + (lead > 120 ? -12 : lead < -120 ? 10 + lvl * 4 : 0);
     }
-    function collideCars() {
-      const [a, b] = cars, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = 22;
+    // bumper cars: they bounce apart instead of sticking together; the one in front gets a kick forward
+    let carHit = 0;
+    function collideCars(dt) {
+      const [a, b] = cars, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = 24;
+      if (carHit > 0) carHit -= dt || .016;
       if (d < m && d > 0) {
-        const nx = dx / d, ny = dy / d, push = (m - d) / 2;
+        const nx = dx / d, ny = dy / d, push = (m - d) / 2 + 1;
         a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
-        a.v *= .93; b.v *= .93;
-        if (Math.random() < .3) { api.sfx('hit'); api.burst((a.x + b.x) / 2, (a.y + b.y) / 2, C.yellow, 5, 80); }
+        if (carHit <= 0) {
+          carHit = .35;
+          const front = a.prog >= b.prog ? a : b, back = front === a ? b : a;
+          front.v = Math.min(front.max + 40, front.v + 45); back.v = Math.max(80, back.v * .85);
+          const turn = (car, sx, sy) => { const cr = Math.cos(car.a) * sy - Math.sin(car.a) * sx; car.a += api.clamp(cr, -1, 1) * .22; };
+          turn(a, -nx, -ny); turn(b, nx, ny); // nudge each away from the other
+          api.sfx('hit'); api.burst((a.x + b.x) / 2, (a.y + b.y) / 2, C.yellow, 10, 120);
+          if (a === cars[MI] || b === cars[MI]) api.vibrate(15);
+        }
       }
     }
     function drawCar(g, c) {
@@ -8230,7 +8248,7 @@ registerGame({
         if (hint > 0) hint -= dt;
         if (api.isBot) botBrain(dt);
         cars.forEach((c, i) => drive(c, dt, i));
-        collideCars();
+        collideCars(dt);
         for (const c of cars) if (c.v > 60 && Math.random() < dt * 20) api.burst(c.x - Math.cos(c.a) * 15, c.y - Math.sin(c.a) * 15, 'rgba(255,255,255,.5)', 1, 30);
       },
       draw(g) {
@@ -20633,7 +20651,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612060100';
+const APP_VERSION = '202612060200';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
