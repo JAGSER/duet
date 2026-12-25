@@ -372,7 +372,10 @@ html[data-skin=juicy] .lvlrow:has(#modeSeg){margin:-2px 0 12px}
       <div class="ph" id="ph"><div><div class="e" id="phE">🙂</div><div class="t" id="phT"></div></div></div>
       <button class="btn y tapsound hidden" id="bSound" data-i="enableSound"></button>
       <button class="stbtn" id="bChat" title="Чат">💬</button>
+      <button class="stbtn" id="bCfx" title="Эффекты камеры" aria-expanded="false">✨</button>
+      <button class="stbtn" id="bSplit" title="Экран пополам"></button>
       <button class="stbtn" id="bFull" title="На весь экран">⛶</button>
+      <div class="cfxbar hidden" id="cfxBar" role="group"></div>
     </div>
     <div class="ctrls">
       <button class="ctrl" id="bCam">📷</button>
@@ -18913,6 +18916,7 @@ function renderVideo() {
   $('phT').textContent = !online ? T.phOffline(ptName()) : (!pc || pc.connectionState !== 'connected') ? tr(`${ptName()} в сети! Соединяем видео и звук…`, `${ptName()} is online! Connecting video and sound…`) : T.phNoCam(ptName());
   $('bCam').className = 'ctrl ' + (localStream ? 'act' : 'offc'); $('bCam').textContent = localStream ? '📷' : '🚫';
   $('bMic').className = 'ctrl ' + (S.micOff ? 'offc' : 'act'); $('bMic').textContent = S.micOff ? '🔇' : '🎤';
+  $('stage').classList.toggle('split', !!S.split && !!localStream);
   $('bFlip').disabled = !localStream; $('bFlip').style.opacity = localStream ? 1 : .5;
 }
 function renderStatus() {
@@ -18936,7 +18940,7 @@ function onData(m) {
     case 'nego': if (isA()) { if (!pc) ensurePC(); else negotiate(pc); } break;
     case 'kick': if (pc && pc.connectionState !== 'connected') { try { pc.restartIce(); } catch (e) {} } break;
     case 'sig': onSig(m); break;
-    case 'hello': if (m.lang === 'ru' || m.lang === 'en') Arcade.partnerLang = m.lang; if (!LOB.match) S.friend = true; S.partner = { name: String(m.name || T.friend).slice(0, 16), emoji: String(m.emoji || '🙂').slice(0, 4) }; save(); renderStatus(); renderVideo(); renderGrid(); if (gameId) send({ t: 'open', g: gameId }); else if (Arcade.current() && arcNet) send({ t: 'open', g: 'a' + Arcade.current().n }); watchHello(); break;
+    case 'hello': if (m.lang === 'ru' || m.lang === 'en') Arcade.partnerLang = m.lang; if (!LOB.match) S.friend = true; S.partner = { name: String(m.name || T.friend).slice(0, 16), emoji: String(m.emoji || '🙂').slice(0, 4) }; save(); renderStatus(); renderVideo(); renderGrid(); if (gameId) send({ t: 'open', g: gameId }); else if (Arcade.current() && arcNet) send({ t: 'open', g: 'a' + Arcade.current().n }); watchHello(); if (cfxWant && !LOB.match) send({ t: 'cfx', a: 'on', m: cfxWant }); break;
     case 'cam': if (!m.on) { remoteStream = null; $('remoteV').srcObject = null; renderVideo(); } break;
     case 'react': if (REACTS.includes(m.e)) floaty(m.e); roomRelay(m); break;
     case 'moment': if (m.k === 'scream') takeMoment(`${ptName()} ${tr('кричит! 😱', 'is screaming! 😱')}`); break;
@@ -18951,6 +18955,7 @@ function onData(m) {
     case 'g': if (game && m.g === gameId) game.onMsg(m); break;
     case 'w': watchMsg(m); roomRelay(m); break;
     case 'chat': chatRecv(m); break;
+    case 'cfx': cfxMsg(m); break;
     case 'clipon': clipNotice(); break;
   }
 }
@@ -21921,7 +21926,19 @@ function roomBoot() {
 #scrMain.callfull .stbtn{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px)}
 #scrMain.callfull #localV{top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;width:26%;max-width:200px}
 #scrMain.callfull #bFull{right:auto;left:62px}
-#scrMain.callfull.uioff .ctrls,#scrMain.callfull.uioff .reacts,#scrMain.callfull.uioff .stbtn{opacity:0;pointer-events:none}
+#bCfx{left:62px}#bCfx.on{background:linear-gradient(135deg,var(--violet),var(--pink))}#bSplit{right:62px}#bSplit svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:#fff;stroke-width:2.2;stroke-linejoin:round}
+#scrMain.callfull #bCfx{left:114px}#scrMain.callfull #bSplit{right:auto;left:166px}
+.cfxbar{position:absolute;left:10px;right:10px;bottom:60px;z-index:4;display:flex;gap:6px;justify-content:flex-start;pointer-events:none}
+.cfxbar button{pointer-events:auto;min-height:44px;padding:0 13px;border:0;border-radius:14px;background:rgba(20,0,50,.62);color:#fff;font:800 14px/1.1 Nunito,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.cfxbar button.on{background:var(--yellow);color:var(--ink)}
+#scrMain.callfull .cfxbar{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 62px);right:auto;flex-direction:column;align-items:flex-start}
+#cfxCv{position:absolute;inset:0;width:100%;height:100%;z-index:3;touch-action:none;cursor:grab}
+.stage.cfxr #remoteV,.stage.cfxl #localV{opacity:0}
+#scrMain .stage.split #remoteV{inset:0 auto auto 0;width:50%;height:100%}
+#scrMain .stage.split #localV{inset:0 0 auto auto;width:50%;max-width:none;height:100%;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+#scrMain .stage.split .ph,#scrMain .stage.split #demoBox{right:50%}
+@media (orientation:portrait){#scrMain.callfull .stage.split #remoteV{width:100%;height:50%}#scrMain.callfull .stage.split #localV{inset:auto 0 0 0;width:100%;height:50%}#scrMain.callfull .stage.split .ph,#scrMain.callfull .stage.split #demoBox{right:0;bottom:50%}}
+#scrMain.callfull.uioff .cfxbar,#scrMain.callfull.uioff .ctrls,#scrMain.callfull.uioff .reacts,#scrMain.callfull.uioff .stbtn{opacity:0;pointer-events:none}
 .tile .rt{position:absolute;right:10px;bottom:10px;z-index:1;font-size:11px;background:rgba(0,0,0,.28);padding:3px 7px;border-radius:9px;color:#ffe66d}
 .tile .hot{position:absolute;top:8px;right:36px;font-size:14px;z-index:1}
 .setchk{display:flex;gap:10px;align-items:flex-start;margin:8px 0}.setchk input{margin-top:2px;flex:0 0 auto;width:18px;height:18px}
@@ -22369,6 +22386,45 @@ function stageFull(on) {
 $('bFull').onclick = e => { e.stopPropagation(); stageFull(); };
 $('stage').addEventListener('click', e => { if (!$('scrMain').classList.contains('callfull') || e.target.closest('button')) return; $('scrMain').classList.toggle('uioff'); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fullByUs) { fullByUs = false; stageFull(false); } });
+
+/* ================= camera effects (camfx.js) and the 50/50 view ================= */
+const CFX_MODES = [['', '🙂', 'Обычно', 'Normal'], ['dots', '🔮', 'Частицы', 'Particles'], ['rub', '🤏', 'Резиновый', 'Rubber']];
+let cfxLoad = null, cfxWant = '';
+const cfxStage = () => started && $('remoteV').parentNode === $('stage') && $('view').hidden && !W.open && !flyBox;
+function cfxLib() {
+  return cfxLoad = cfxLoad || new Promise((res, rej) => { const e = document.createElement('script'); e.src = 'camfx.js?v=1'; e.onload = res; e.onerror = () => { cfxLoad = null; e.remove(); rej(new Error('camfx')); }; document.head.append(e); }).then(() => CamFX.init({
+    stage: () => $('stage'), video: k => $(k === 'r' ? 'remoteV' : 'localV'), active: cfxStage, faceApi: loadFaceApi,
+    shown: k => k === 'r' ? $('remoteV').classList.contains('live') : !!localStream, mirror: k => k === 'l' && facing === 'user',
+    live: (on, w) => { const c = $('stage').classList; c.toggle('cfxr', !!(on && w.r)); c.toggle('cfxl', !!(on && w.l)); },
+    // moves only go over the direct link: they are too frequent for the relay
+    send: m => { if (online && (m.a !== 'm' || (dc && dc.readyState === 'open'))) send(Object.assign({ t: 'cfx' }, m)); },
+  }));
+}
+function cfxRender() {
+  $('bCfx').classList.toggle('on', !!cfxWant); $('bCfx').title = tr('Эффекты камеры', 'Camera effects');
+  $('cfxBar').innerHTML = ''; CFX_MODES.forEach(([id, ic, ru, en]) => $('cfxBar').append(h('button', { className: id === cfxWant ? 'on' : '', on: { click: e => { e.stopPropagation(); cfxSet(id); cfxOpen(false); } } }, ic + ' ' + tr(ru, en))));
+  $('bSplit').title = S.split ? tr('Окошком', 'Small window') : tr('Экран пополам', 'Split screen');
+  $('bSplit').innerHTML = S.split ? '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="13" y="7" width="5" height="6" rx="1" fill="#fff"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></svg>';
+  $('stage').classList.toggle('split', !!S.split && !!localStream);
+}
+function cfxOpen(on) { $('cfxBar').classList.toggle('hidden', !on); $('bCfx').setAttribute('aria-expanded', !!on); }
+// the effect is common: both phones switch together and feel each other's touches
+async function cfxSet(id, remote) {
+  if (id === cfxWant) return; cfxWant = id; cfxRender();
+  if (!remote && online) send({ t: 'cfx', a: 'on', m: id });
+  if (id && !remote) track('camfx', { mode: id });
+  try { if (id || cfxLoad) { await cfxLib(); if (cfxWant !== id) return; if (!CamFX.set(id)) throw new Error('gl'); } }
+  catch (e) { if (cfxWant === id) { cfxWant = ''; cfxRender(); } toast(tr('Этот эффект здесь не запустился 😢', 'This effect could not start here 😢')); return; }
+  if (id && !localStream && !(online && $('remoteV').classList.contains('live'))) toast(tr('Включи камеру 📷', 'Turn the camera on 📷'));
+  else if (id && !remote) toast(id === 'rub' ? tr('Потяни за нос, щёку или ухо 🤏', 'Pull a nose, a cheek or an ear 🤏') : tr('Проведи пальцем или махни рукой 👋', 'Swipe with a finger or wave your hand 👋'));
+}
+function cfxMsg(m) {
+  if (m.a === 'on') { const id = CFX_MODES.some(x => x[0] === m.m) ? m.m : ''; if (id === cfxWant) return; cfxSet(id, true); const x = CFX_MODES.find(x => x[0] === id); toast(id ? T.picked(ptName(), x[1] + ' ' + tr(x[2], x[3])) : tr(`${ptName()}: обычная камера`, `${ptName()}: normal camera`)); }
+  else if (window.CamFX && cfxWant) CamFX.remote(m);
+}
+$('bCfx').onclick = e => { e.stopPropagation(); cfxOpen($('cfxBar').classList.contains('hidden')); };
+$('bSplit').onclick = e => { e.stopPropagation(); S.split = !S.split; save(); cfxRender(); if (S.split && !localStream) toast(tr('Включи камеру 📷', 'Turn the camera on 📷')); };
+cfxRender();
 
 /* ================= settings ================= */
 $('autoClips').onchange = e => { S.autoClips = e.target.checked; save(); const s2 = $('setClips'); if (s2) s2.checked = e.target.checked; };
