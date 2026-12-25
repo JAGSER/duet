@@ -20655,7 +20655,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612260320';
+const APP_VERSION = '202612260330';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -21638,7 +21638,7 @@ function flyOpen(remote) {
   if (remote !== true && online) send({ t: 'open', g: 'fly' });
 }
 const flyCv = () => { try { return flyBox ? flyBox.firstChild.contentWindow.game.grab() : null; } catch (e) { return null; } };
-function flyMoment(d) { const info = { title: tr('От винта, скотина!', 'Clear Prop, Beasts!'), result: d.result, mine: +d.mine || 0, mode: online ? 'duo' : 'solo' }; if (d.kind === 'end' || d.kind === 'drama') Arcade.onMoment(d.kind, info); if (d.kind === 'end') shotsThisGame = 0; }
+function flyMoment(d) { const info = { title: tr('От винта, скотина!', 'Clear Prop, Beasts!'), result: d.result, mine: +d.mine || 0, mode: online ? 'duo' : 'solo' }; if (d.kind === 'end' && d.race && d.result === 'draw') { const n = 7 - info.mine; addPoints(info.mine + 5, 'draw'); setTimeout(() => takeMoment(`🏁 ${S.me.name}: ${tr(n + ' место', n === 2 ? '2nd place' : '3rd place')} «${info.title}»`, false), 900); } else if (d.kind === 'end' || d.kind === 'drama') Arcade.onMoment(d.kind, info); if (d.kind === 'end') shotsThisGame = 0; }
 function flyClose() { if (!flyBox) return; flyBox.remove(); flyBox = null; if (online) send({ t: 'fly', m: { k: 'out', g: 1 } }); }
 function flySync() { // tell the game who is on the line, mirror the partner's video over it
   if (!flyBox) return;
