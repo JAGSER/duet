@@ -45,7 +45,7 @@ h1,h2,.big{font-family:"Dela Gothic One",Nunito,sans-serif;font-weight:400;margi
 .row{display:grid;grid-template-columns:6.9em minmax(0,1fr);align-items:center;gap:8px}
 .go{min-height:62px;border-radius:18px;background:var(--sun);font:400 25px/1 "Dela Gothic One",sans-serif;box-shadow:0 5px 0 #c98d12;width:100%}
 .go:active{transform:translateY(4px);box-shadow:0 1px 0 #c98d12}.go:disabled{filter:saturate(.3);cursor:wait}
-#keys{font-size:14px;text-align:center}
+#gor{display:flex;gap:8px}#gor #start{flex:1 1 0;min-width:0}#frd{flex:0 0 36%;width:auto;background:#5fc3c9;box-shadow:0 5px 0 #2f8f9c;font:900 16px/1.15 Nunito,Inter,system-ui,sans-serif;padding:4px 8px}#frd[hidden]{display:none}#keys{font-size:14px;text-align:center}
 @media(min-aspect-ratio:1/1){#menu{align-items:flex-end;justify-content:center;gap:22px;padding-right:5vw}#menu h1{width:min(440px,46vw);font-size:clamp(30px,4.4vw,60px)}#menu h1 br{display:none}#card{width:min(440px,46vw)}}
 @media(max-height:520px){#menu{gap:8px;padding-block:8px}#menu h1{font-size:30px}#menu h1 br{display:none}#card{padding:10px;gap:6px}.seg button{min-height:38px}#keys{display:none}.go{min-height:46px}#side canvas{display:none}#side button{min-height:30px}#info{min-height:0;font-size:13px}#pm{display:none}}
 </style>
@@ -59,7 +59,7 @@ h1,h2,.big{font-family:"Dela Gothic One",Nunito,sans-serif;font-weight:400;margi
     <div class="row fo nr"><span>Соперников</span><div class="seg" id="num"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="true">3</button></div></div>
     <div class="row fo"><span id="lvn">Их меткость</span><div class="seg" id="lvl"><button data-v="0" aria-pressed="true">Косые</button><button data-v="1" aria-pressed="false">Зоркие</button><button data-v="2" aria-pressed="false">Асы</button></div></div>
     <div class="row tch"><span>Кнопки боя</span><div class="seg" id="mir"><button data-v="0" aria-pressed="true">Справа</button><button data-v="1" aria-pressed="false">Слева</button></div></div>
-    <button class="go" id="start" disabled>Строю деревню…</button>
+    <div id="gor"><button class="go" id="start" disabled>Строю деревню…</button><button class="go" id="frd" hidden>Позвать друга</button></div>
     <div id="keys">WASD или стрелки: полёт. Пробел: огонь. Shift: рывок. Q и E: кувырок. F: умение. G: голос.</div>
   </div>
 </section>
@@ -796,6 +796,7 @@ function note(t) { $('ptn').textContent = t; clearTimeout(note.t); note.t = setT
 function lobby() {
   $('duo').hidden = !P2.on; document.body.classList.toggle('two', P2.on); document.body.classList.toggle('duel', P2.on && S.vs === 'duel' && !isRace()); $('ptn').hidden = !two(); clearTimeout(note.t);
   if (two()) $('ptn').textContent = P2.in ? P2.name + ' · ' + KIND[P2.kind].n + ' · ' + (P2.rdy ? 'на старте ✓' : 'выбирает зверя') : P2.name + ' · ' + 'ещё не в игре';
+  $('frd').hidden = P2.on || !(BR || /(^|\.)duetplay\.app$/.test(location.hostname));
   if (!$('start').disabled) $('start').textContent = !two() ? 'В небо' : !P2.in ? 'Позвать в игру' : P2.my ? 'Ждём второго…' : 'В небо вдвоём';
 }
 function go() { audio(); if (!two()) return start(); if (!P2.in) { post({ duet: 'invite' }); note('Позвали, ждём'); return; } P2.my = !P2.my; hello(1); lobby(); if (P2.host) tryGo(); }
@@ -920,7 +921,7 @@ function start(o) { if (isRace()) return raceStart(o); audio(); clean(); NET = o
 function resume(q) { $('pause').hidden = true; if (S.mode === 'pause') S.mode = 'play'; if (NET && q !== 1) tell({ k: 'pa', n: NET.n, v: 0 }); }
 function pause(q) { if (S.mode !== 'play') return; if (NET && q !== 1) tell({ k: 'pa', n: NET.n, v: 1 }); $('pause').firstChild.textContent = q === 1 ? P2.name + ': ' + 'пауза' : 'Пауза'; S.mode = 'pause'; $('pause').hidden = false; if (windG) windG.gain.value = 0; for (const k in K) K[k] = 0; }
 function finish() { S.mode = 'end'; $('again').textContent = 'Ещё бой'; const w = S.win; $('et').textContent = w ? (NET && S.vs === 'team' ? 'Небо ваше' : 'Небо твоё') : NET && S.vs === 'duel' ? 'Победа: ' + P2.name : 'Стадо приземлилось'; $('stat').innerHTML = [['Сбито', S.kills], ['Потеряно', S.deaths], ['Пролётов', S.gates], ['Ящиков', S.got]].map(a => `<span>${a[0]}</span><b>${a[1]}</b>`).join(''); $('end').hidden = false; $('hud').hidden = true; if (windG) windG.gain.value = 0; play(w ? 'win' : 'lose', .7); setTimeout(() => sfx.voice(w ? me : foes[0]), 900); }
-$('start').onclick = go; $('again').onclick = () => { if (!NET) return start(); menu(1); go(); }; $('back').onclick = () => menu(1); $('quit').onclick = () => menu(); $('pz').onclick = () => pause(); $('res').onclick = () => resume(); $('snd').onclick = e => { muted = !muted; if (master) master.gain.value = muted ? 0 : .9; e.target.textContent = muted ? 'Звук выключен' : 'Звук включён'; };
+$('start').onclick = go; $('frd').onclick = () => { if (BR) post({ duet: 'share' }); else location.href = '/?fly=1'; }; $('again').onclick = () => { if (!NET) return start(); menu(1); go(); }; $('back').onclick = () => menu(1); $('quit').onclick = () => menu(); $('pz').onclick = () => pause(); $('res').onclick = () => resume(); $('snd').onclick = e => { muted = !muted; if (master) master.gain.value = muted ? 0 : .9; e.target.textContent = muted ? 'Звук выключен' : 'Звук включён'; };
 async function mode() { if (isRace() && S.vs === 'duel') { S.vs = 'team'; syncs.forEach(f => f()); } if (!isRace()) await raceWorld(false); clean(); roster(); if (isRace()) await raceWorld(true); card(); lobby(); }
 let syncs; function mirror() { document.body.classList.toggle('mir', !!+S.mir); stickHome(); }
 try { const o = JSON.parse(localStorage.getItem('rogaushi') || '{}'); if (o.v !== 2) { delete o.n; delete o.lvl; } delete o.v; Object.assign(S, o); } catch { }

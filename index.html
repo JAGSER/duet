@@ -20654,7 +20654,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612260030';
+const APP_VERSION = '202612260110';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -21650,12 +21650,17 @@ $('bFly').onclick = () => flyOpen();
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !flyBox || e.source !== flyBox.firstChild.contentWindow || !e.data) return; const d = e.data;
   if (d.duet === 'close') flyClose();
+  if (d.duet === 'share') shareGameInvite('fly');
   if (d.duet === 'ready') { flyReady = true; flySync(); }
   if (d.duet === 'state') { flySt = d.st; flySync(); }
   if (d.duet === 'send' && online) send({ t: 'fly', m: d.m });
   if (d.duet === 'invite' && online) send({ t: 'open', g: 'fly' });
 });
 setInterval(flySync, 500);
+document.head.append(h('style', {}, 'body:has(#flyBox) #shareSheet{z-index:9500}body:has(#flyBox) .toast{z-index:9600}'));
+// «Позвать друга» on the game's own page leads here: open the game with the invite sheet over it
+const FLY_INV = new URLSearchParams(location.search).has('fly'); if (FLY_INV) { try { const u = new URL(location.href); u.searchParams.delete('fly'); history.replaceState(null, '', u.toString()); } catch (e) {} }
+let flyInvDone = !FLY_INV; const flyInvite = () => { if (flyInvDone) return; flyInvDone = true; setTimeout(() => { flyOpen(); if (!online) shareGameInvite('fly'); }, 500); };
 flyLabels();
 applyStatic = wrapFn('applyStatic', () => flyLabels());
 
@@ -22394,7 +22399,7 @@ try { document.documentElement.lang = LANG; } catch (e) {}
   $('back2').onclick = () => $('back').click(); // the top player's own «back» on a shared phone
   { const syncTitle = () => { $('vtitle2').textContent = $('vtitle').textContent; }; new MutationObserver(syncTitle).observe($('vtitle'), { childList: true, characterData: true, subtree: true }); }
   // the games / movie sections must match the saved state once it is loaded (they were drawn before)
-  startMain = wrapFn('startMain', () => { renderGamesBtn(); renderWatchBox(); flyLabels(); });
+  startMain = wrapFn('startMain', () => { renderGamesBtn(); renderWatchBox(); flyLabels(); flyInvite(); });
   // a game or a movie started by the partner must not stay hidden behind it
   openArc = wrapFn('openArc', () => flyClose()); openGame = wrapFn('openGame', () => flyClose()); openWatch = wrapFn('openWatch', () => flyClose());
   arcClose = wrapFn('arcClose', () => ptStop()); closeGame = wrapFn('closeGame', () => ptStop());
@@ -22461,17 +22466,20 @@ const invKey = p => typeof p === 'number' ? 'a' + p : String(p);
 const invPend = k => k[0] === 'a' && /^a\d+$/.test(k) ? +k.slice(1) : k;
 function invSlug(k) {
   if (k === 'w') return 'movie';
+  if (k === 'fly') return 'ot-vinta';
   if (/^a\d+$/.test(k)) { const g = Arcade.games.find(x => x.n === +k.slice(1)); return g ? g.id : null; }
   return INV_CLASSIC[k] || null;
 }
 function invFromSlug(s) {
   s = String(s || '').toLowerCase();
   if (s === 'movie') return 'w';
+  if (s === 'ot-vinta') return 'fly';
   for (const k in INV_CLASSIC) if (INV_CLASSIC[k] === s) return k;
   const g = Arcade.games.find(x => x.id === s); return g ? 'a' + g.n : null;
 }
 function invInfo(k) {
   if (k === 'w') return { icon: '🍿', title: tr('Кино вдвоём', 'Movie night'), desc: tr('Смотрим фильм синхронно и видим реакции друг друга', 'Watch in sync and see each other\'s reactions'), bg: 'linear-gradient(135deg,#7b2ff7,#f107a3)' };
+  if (k === 'fly') return { icon: '🐏', title: tr('От винта, скотина!', 'Clear Prop, Beasts!'), desc: tr('Летающие звери: воздушный бой и гонка', 'Flying beasts: air battle and race'), bg: 'linear-gradient(135deg,#5aa9d6,#e8a22c)' };
   if (/^a\d+$/.test(k)) { const g = Arcade.games.find(x => x.n === +k.slice(1)); return g ? { icon: g.icon, title: g.title, desc: g.desc, bg: g.bg } : null; }
   const G = GAMES[k]; return G ? { icon: G.icon, title: G.title, desc: G.desc, bg: G.bg } : null;
 }
@@ -22567,7 +22575,7 @@ startMain = wrapFn('startMain', null, () => {
 checkPending = function () {
   if (!online || S.pending == null || Arcade.current() || gameId || (typeof W !== 'undefined' && W.open)) return;
   const p = S.pending; S.pending = null; save();
-  setTimeout(() => { if (!online) return; if (typeof p === 'number') openArc(p); else if (p === 'w') openWatch(); else if (GAMES[p]) openGame(p); }, 700);
+  setTimeout(() => { if (!online) return; if (typeof p === 'number') openArc(p); else if (p === 'fly') { if (flyBox) send({ t: 'open', g: 'fly' }); else flyOpen(); } else if (p === 'w') openWatch(); else if (GAMES[p]) openGame(p); }, 700);
 };
 function invWaitText() {
   const inf = invInfo(invKey(S.pending)), t = inf ? inf.title : '';
