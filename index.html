@@ -20655,7 +20655,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612260200';
+const APP_VERSION = '202612260320';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -22184,7 +22184,7 @@ async function recordClip(caption, manual, kind) {
   if (CLIP.busy) return false;
   CLIP.busy = true;
   const mode0 = clipMode();
-  const low = typeof wLow === 'function' && wLow(), Wd = low ? 360 : 432, Hh = Math.round(Wd * 16 / 9), fps = low ? 10 : 15;
+  const low = !!flyBox || typeof wLow === 'function' && wLow(), Wd = low ? 360 : 432, Hh = Math.round(Wd * 16 / 9), fps = low ? 10 : 15;
   const c = document.createElement('canvas'); c.width = Wd; c.height = Hh; const x = c.getContext('2d');
   const draw = () => { try { clipFrame(x, Wd, Hh, caption, clipMode()); } catch (e) {} }; // the layout follows the screen (a game may end mid-clip)
   draw();
@@ -22199,11 +22199,11 @@ async function recordClip(caption, manual, kind) {
   const stopped = new Promise(res => { rec.onstop = res; rec.onerror = res; });
   const iv = setInterval(draw, Math.round(1000 / fps));
   // reactions while recording: voices (1 point per burst) and smiling / surprised faces (2 points)
-  const t0 = Date.now(), need = manual ? 0 : kind === 'react' ? 3 : 4; let score = 0, lastReact = t0, ind = null;
+  const t0 = Date.now(), need = manual ? 0 : flyBox ? 2 : kind === 'react' ? 3 : 4; let score = 0, lastReact = t0, ind = null;
   const showRec = () => { if (ind) return; ind = h('div', { className: 'clipRec' }, h('b', {}, '● '), tr('запись клипа', 'recording a clip')); document.body.append(ind); if (online) send({ t: 'clipon' }); };
   if (manual) showRec();
   RX.onHit = w => { score += w; lastReact = Date.now(); if (score >= need) showRec(); };
-  if (!manual) { rxFaces(); RX.faceT = setInterval(rxFaces, 700); }
+  if (!manual && !flyBox) { rxFaces(); RX.faceT = setInterval(rxFaces, 700); } // the 3D game needs the phone: there only voices count
   try { rec.start(1000); } catch (e) { clearInterval(iv); cleanup(); if (ind) ind.remove(); return false; }
   setTimeout(() => c.toBlob(b => { poster = b; }, 'image/jpeg', .75), 1500);
   // keep recording while people react (min 6 s, up to 15 s), stop ~2 s after they calm down
