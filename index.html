@@ -387,6 +387,7 @@ html[data-skin=juicy] .lvlrow:has(#modeSeg){margin:-2px 0 12px}
     <div id="lobby">
       <div class="lobbybar hidden" id="lobbyBar"><span id="lobbyText"></span><div class="lbtns" id="lobbyBtns"></div></div>
       <button class="btn c w" id="bFind" style="margin:4px 0 6px">🔍 Найти игрока</button>
+      <button id="bFly"></button>
       <button class="btn w bwatch bgames" id="bGames" style="margin:4px 0 6px"></button>
       <div class="pending hidden" id="pendingBar"><span id="pendingText"></span><button class="btn g" id="pendingCancel">✕</button></div>
       <div id="gamesBox" hidden>
@@ -20651,7 +20652,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612060200';
+const APP_VERSION = '202612251200';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -21618,6 +21619,28 @@ function renderGamesBtn() {
 $('bGames').onclick = () => { S.gamesOpen = !S.gamesOpen; save(); renderGamesBtn(); if (S.gamesOpen) setTimeout(() => $('bGames').scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); };
 renderGamesBtn();
 
+/* ---------------- new game: 3D animal dogfight, a page of its own (/ot-vinta/) shown over the app, so the call and the player search go on ---------------- */
+document.head.append(h('style', {}, '#bFly{display:block;position:relative;width:100%;height:164px;margin:8px 0 10px;border:0;border-radius:22px;overflow:hidden;padding:0;text-align:left;color:#fff;font:inherit;cursor:pointer;background:#5aa9d6 url(/ot-vinta/cover.webp) center 30%/cover;box-shadow:0 6px 0 rgba(0,0,0,.25)}#bFly:active{transform:translateY(3px)}#bFly::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,30,45,.9))}#bFly>*{position:absolute;z-index:1}#bFly .nw{left:12px;top:12px;background:#ffd60a;color:#1d1340;font-size:12px;font-weight:900;padding:4px 10px;border-radius:10px;letter-spacing:.5px}#bFly .tt{left:14px;right:14px;bottom:32px;font-size:22px;font-weight:900;line-height:1.1}#bFly .ds{left:14px;right:14px;bottom:12px;font-size:13px;font-weight:700}#flyBox{position:fixed;inset:0;z-index:9000;background:#8fc7e6}#flyBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#flyBox .flyOn{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:2;white-space:nowrap}'));
+let flyBox = null;
+function flyLabels() { const b = $('bFly'); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, tr('От винта, скотина!', 'Clear Prop, Beasts!')), h('span', { className: 'ds' }, tr('3D-бой летающих зверей против ботов', '3D dogfight of flying beasts vs bots'))); }
+function flyOpen() {
+  if (flyBox) return;
+  track('game', { game: tr('От винта, скотина!', 'Clear Prop, Beasts!'), mode: 'bot' });
+  flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?lang=' + (LANG === 'ru' ? 'ru' : 'en'), allow: 'autoplay; fullscreen' }));
+  document.body.append(flyBox); setTimeout(() => { try { flyBox.firstChild.focus(); } catch (e) {} }, 300);
+}
+function flyClose() { if (flyBox) { flyBox.remove(); flyBox = null; } }
+$('bFly').onclick = flyOpen;
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.duet === 'close') flyClose(); });
+// somebody came while the game was open: offer to go back to the call
+setInterval(() => {
+  if (!flyBox) return; const b = flyBox.querySelector('.flyOn');
+  if (online && !b) flyBox.append(h('button', { className: 'btn y flyOn', on: { click: flyClose } }, '🎉 ' + tr(`${ptName()} в сети · к звонку`, `${ptName()} is online · back to the call`)));
+  else if (!online && b) b.remove();
+}, 1000);
+flyLabels();
+applyStatic = wrapFn('applyStatic', () => flyLabels());
+
 /* ---------------- video watchdog: revive a frozen picture (seen on iPhone) ---------------- */
 setInterval(() => {
   [$('remoteV'), mv()].forEach(v => {
@@ -22353,7 +22376,9 @@ try { document.documentElement.lang = LANG; } catch (e) {}
   $('back2').onclick = () => $('back').click(); // the top player's own «back» on a shared phone
   { const syncTitle = () => { $('vtitle2').textContent = $('vtitle').textContent; }; new MutationObserver(syncTitle).observe($('vtitle'), { childList: true, characterData: true, subtree: true }); }
   // the games / movie sections must match the saved state once it is loaded (they were drawn before)
-  startMain = wrapFn('startMain', () => { renderGamesBtn(); renderWatchBox(); });
+  startMain = wrapFn('startMain', () => { renderGamesBtn(); renderWatchBox(); flyLabels(); });
+  // a game or a movie started by the partner must not stay hidden behind it
+  openArc = wrapFn('openArc', () => flyClose()); openGame = wrapFn('openGame', () => flyClose()); openWatch = wrapFn('openWatch', () => flyClose());
   arcClose = wrapFn('arcClose', () => ptStop()); closeGame = wrapFn('closeGame', () => ptStop());
   { const oc = Arcade.onClose; Arcade.onClose = (...a) => { ptStop(); return oc && oc(...a); }; }
   setOnline = wrapFn('setOnline', a => { if (a[0]) { chatFlush(); if (!PLUS.session) { PLUS.session = true; track('call', { with: (typeof LOB !== 'undefined' && LOB.match) ? 'random' : 'friend' }); } } });
