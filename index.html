@@ -21928,10 +21928,11 @@ function roomBoot() {
 #scrMain.callfull #bFull{right:auto;left:62px}
 #bCfx{left:62px}#bCfx.on{background:linear-gradient(135deg,var(--violet),var(--pink))}#bSplit{right:62px}#bSplit svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:#fff;stroke-width:2.2;stroke-linejoin:round}
 #scrMain.callfull #bCfx{left:114px}#scrMain.callfull #bSplit{right:auto;left:166px}
-.cfxbar{position:absolute;left:10px;right:10px;bottom:60px;z-index:4;display:flex;gap:6px;justify-content:flex-start;pointer-events:none}
-.cfxbar button{pointer-events:auto;min-height:44px;padding:0 13px;border:0;border-radius:14px;background:rgba(20,0,50,.62);color:#fff;font:800 14px/1.1 Nunito,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.cfxbar{position:absolute;left:10px;right:10px;bottom:60px;z-index:4;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:14px}.cfxbar::-webkit-scrollbar{display:none}
+.cfxbar button{flex:none;white-space:nowrap;min-height:44px;padding:0 13px;border:0;border-radius:14px;background:rgba(20,0,50,.62);color:#fff;font:800 14px/1.1 Nunito,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.cfxbar button.hand{box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}.cfxbar button.hand.on{box-shadow:none;background:linear-gradient(135deg,var(--violet),var(--pink))!important;color:#fff!important}
 .cfxbar button.on{background:var(--yellow);color:var(--ink)}
-#scrMain.callfull .cfxbar{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 62px);right:auto;flex-direction:column;align-items:flex-start}
+#scrMain.callfull .cfxbar{bottom:calc(env(safe-area-inset-bottom,0px) + 126px);left:12px;right:12px;transition:opacity .25s}
 #cfxCv{position:absolute;inset:0;width:100%;height:100%;z-index:3;touch-action:none;cursor:grab}
 .stage.cfxr #remoteV,.stage.cfxl #localV{opacity:0}
 #scrMain .stage.split #remoteV{inset:0 auto auto 0;width:50%;height:100%}
@@ -22388,12 +22389,25 @@ $('stage').addEventListener('click', e => { if (!$('scrMain').classList.contains
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fullByUs) { fullByUs = false; stageFull(false); } });
 
 /* ================= camera effects (camfx.js) and the 50/50 view ================= */
-const CFX_MODES = [['', '🙂', 'Обычно', 'Normal'], ['dots', '🔮', 'Частицы', 'Particles'], ['rub', '🤏', 'Резиновый', 'Rubber']];
+const CFX_MODES = [
+  ['', '🙂', 'Обычно', 'Normal'],
+  ['dots', '🔮', 'Частицы', 'Particles', 'Проведи пальцем или махни рукой 👋', 'Swipe with a finger or wave your hand 👋'],
+  ['wild', '💥', 'Буйные', 'Wild', 'Полосни посильнее 💥', 'Give it a strong swipe 💥'],
+  ['honey', '🍯', 'Тягучие', 'Honey', 'Веди медленно: тянется лентой 🍯', 'Drag slowly: it stretches like honey 🍯'],
+  ['sand', '⏳', 'Песок', 'Sand', 'Задень, и всё осыплется вниз ⏳', 'Touch it and it crumbles down ⏳'],
+  ['smoke', '💨', 'Дым', 'Smoke', 'Проведи пальцем: разойдётся дымом 💨', 'Swipe: it drifts away as smoke 💨'],
+  ['emit', '✨', 'Искры', 'Sparks', 'Двигайся: с тебя посыплются шарики ✨', 'Move: little balls fall off you ✨'],
+  ['rub', '🤏', 'Резиновый', 'Rubber', 'Потяни за нос, щёку или ухо 🤏', 'Pull a nose, a cheek or an ear 🤏'],
+  ['jelly', '🍮', 'Желе', 'Jelly', 'Потяни, отпусти и смотри, как дрожит 🍮', 'Pull, let go and watch it wobble 🍮'],
+  ['clay', '🗿', 'Пластилин', 'Clay', 'Лепи: форма остаётся. Нажми «Пластилин» ещё раз, и лицо вернётся 🗿', 'Sculpt: the shape stays. Tap Clay again to reset 🗿'],
+  ['stroke', '🖐️', 'Гладить', 'Stroke', 'Просто води пальцем по лицу 🖐️', 'Just stroke the face 🖐️'],
+  ['skin', '👃', 'Кожа', 'Skin', 'Как настоящая: чуть тянется и сразу возвращается 👃', 'Like real skin: gives a little and springs back 👃'],
+];
 let cfxLoad = null, cfxWant = '';
 const cfxStage = () => started && $('remoteV').parentNode === $('stage') && $('view').hidden && !W.open && !flyBox;
 function cfxLib() {
-  return cfxLoad = cfxLoad || new Promise((res, rej) => { const e = document.createElement('script'); e.src = 'camfx.js?v=1'; e.onload = res; e.onerror = () => { cfxLoad = null; e.remove(); rej(new Error('camfx')); }; document.head.append(e); }).then(() => CamFX.init({
-    stage: () => $('stage'), video: k => $(k === 'r' ? 'remoteV' : 'localV'), active: cfxStage, faceApi: loadFaceApi,
+  return cfxLoad = cfxLoad || new Promise((res, rej) => { const e = document.createElement('script'); e.src = 'camfx.js?v=3'; e.onload = res; e.onerror = () => { cfxLoad = null; e.remove(); rej(new Error('camfx')); }; document.head.append(e); }).then(() => CamFX.init({
+    dir: 'camfx/', hand: ok => { if (ok) { if (cfxWant && S.cfxHand) cfxHandHint(); } else { S.cfxHand = false; save(); cfxRender(); toast(tr('Рука здесь не распознаётся 😢', 'Hand tracking could not start here 😢')); } }, note: () => { if (cfxWant) cfxHint(); }, stage: () => $('stage'), video: k => $(k === 'r' ? 'remoteV' : 'localV'), active: cfxStage, faceApi: loadFaceApi,
     shown: k => k === 'r' ? $('remoteV').classList.contains('live') : !!localStream, mirror: k => k === 'l' && facing === 'user',
     live: (on, w) => { const c = $('stage').classList; c.toggle('cfxr', !!(on && w.r)); c.toggle('cfxl', !!(on && w.l)); },
     // moves only go over the direct link: they are too frequent for the relay
@@ -22402,24 +22416,32 @@ function cfxLib() {
 }
 function cfxRender() {
   $('bCfx').classList.toggle('on', !!cfxWant); $('bCfx').title = tr('Эффекты камеры', 'Camera effects');
-  $('cfxBar').innerHTML = ''; CFX_MODES.forEach(([id, ic, ru, en]) => $('cfxBar').append(h('button', { className: id === cfxWant ? 'on' : '', on: { click: e => { e.stopPropagation(); cfxSet(id); cfxOpen(false); } } }, ic + ' ' + tr(ru, en))));
+  const bar = $('cfxBar'), x0 = bar.scrollLeft; bar.innerHTML = ''; bar.append(h('button', { className: 'hand' + (S.cfxHand ? ' on' : ''), 'aria-pressed': !!S.cfxHand, on: { click: e => { e.stopPropagation(); cfxHand(); } } }, '✋ ' + tr('Рукой', 'By hand'))); CFX_MODES.forEach(([id, ic, ru, en]) => $('cfxBar').append(h('button', { className: id === cfxWant ? 'on' : '', on: { click: e => { e.stopPropagation(); if (id === 'clay' && id === cfxWant) { if (window.CamFX) CamFX.clear(); if (online) send({ t: 'cfx', a: 'r' }); } else cfxSet(id); } } }, ic + ' ' + tr(ru, en)))); bar.scrollLeft = x0;
   $('bSplit').title = S.split ? tr('Окошком', 'Small window') : tr('Экран пополам', 'Split screen');
   $('bSplit').innerHTML = S.split ? '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="13" y="7" width="5" height="6" rx="1" fill="#fff"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></svg>';
   $('stage').classList.toggle('split', !!S.split && !!localStream);
 }
-function cfxOpen(on) { $('cfxBar').classList.toggle('hidden', !on); $('bCfx').setAttribute('aria-expanded', !!on); }
+function cfxOpen(on) { $('cfxBar').classList.toggle('hidden', !on); $('bCfx').setAttribute('aria-expanded', !!on); const b = on && $('cfxBar').querySelector('button.on:not(.hand)'); if (b) $('cfxBar').scrollLeft = b.offsetLeft - 90; }
 // the effect is common: both phones switch together and feel each other's touches
 async function cfxSet(id, remote) {
   if (id === cfxWant) return; cfxWant = id; cfxRender();
   if (!remote && online) send({ t: 'cfx', a: 'on', m: id });
   if (id && !remote) track('camfx', { mode: id });
-  try { if (id || cfxLoad) { await cfxLib(); if (cfxWant !== id) return; if (!CamFX.set(id)) throw new Error('gl'); } }
+  try { if (id || cfxLoad) { await cfxLib(); if (cfxWant !== id) return; if (!CamFX.set(id)) throw new Error('gl'); CamFX.hands.set(!!S.cfxHand); } }
   catch (e) { if (cfxWant === id) { cfxWant = ''; cfxRender(); } toast(tr('Этот эффект здесь не запустился 😢', 'This effect could not start here 😢')); return; }
   if (id && !localStream && !(online && $('remoteV').classList.contains('live'))) toast(tr('Включи камеру 📷', 'Turn the camera on 📷'));
-  else if (id && !remote) toast(id === 'rub' ? tr('Потяни за нос, щёку или ухо 🤏', 'Pull a nose, a cheek or an ear 🤏') : tr('Проведи пальцем или махни рукой 👋', 'Swipe with a finger or wave your hand 👋'));
+  else if (id && !remote) { if (CamFX.ready) cfxHint(); else toast(tr('Загружаю эффект… ✨', 'Loading the effect… ✨'), 9000); }
 }
+// touch with a real hand in front of the camera (everyone turns it on for themselves)
+function cfxHand() {
+  S.cfxHand = !S.cfxHand; save(); cfxRender(); if (window.CamFX) CamFX.hands.set(S.cfxHand); if (!S.cfxHand) return;
+  if (!localStream) toast(tr('Включи камеру 📷', 'Turn the camera on 📷')); else if (!cfxWant) toast(tr('Теперь выбери эффект ✨', 'Now pick an effect ✨')); else if (CamFX.hands.on) cfxHandHint(); else toast(tr('Учусь видеть руку… ✋', 'Learning to see your hand… ✋'), 9000);
+}
+function cfxHandHint() { toast(['rub', 'jelly', 'clay', 'skin'].includes(cfxWant) ? tr('Покажи руку в камеру и тяни щепоткой 🤏', 'Show your hand and pull with a pinch 🤏') : tr('Проведи рукой перед камерой ✋', 'Move your hand in front of the camera ✋')); }
+function cfxHint() { const x = CFX_MODES.find(x => x[0] === cfxWant); if (x && x[4]) toast(tr(x[4], x[5])); }
 function cfxMsg(m) {
   if (m.a === 'on') { const id = CFX_MODES.some(x => x[0] === m.m) ? m.m : ''; if (id === cfxWant) return; cfxSet(id, true); const x = CFX_MODES.find(x => x[0] === id); toast(id ? T.picked(ptName(), x[1] + ' ' + tr(x[2], x[3])) : tr(`${ptName()}: обычная камера`, `${ptName()}: normal camera`)); }
+  else if (m.a === 'r') { if (window.CamFX && cfxWant === 'clay') CamFX.clear(); }
   else if (window.CamFX && cfxWant) CamFX.remote(m);
 }
 $('bCfx').onclick = e => { e.stopPropagation(); cfxOpen($('cfxBar').classList.contains('hidden')); };
