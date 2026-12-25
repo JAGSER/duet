@@ -18941,8 +18941,10 @@ function onData(m) {
     case 'react': if (REACTS.includes(m.e)) floaty(m.e); roomRelay(m); break;
     case 'moment': if (m.k === 'scream') takeMoment(`${ptName()} ${tr('кричит! 😱', 'is screaming! 😱')}`); break;
     case 'wave': bigWave(); vibrate([100, 60, 100]); tune(880, 660, 880); toast(T.waved(ptName())); break;
+    case 'fly': if (flyBox && flyReady) flyPost({ duet: 'msg', m: m.m }); break;
     case 'arc': if (window.Arcade) Arcade.receive(m.m); break;
     case 'open': if (typeof m.g === 'string' && m.g[0] === 'a' && window.Arcade) { remoteArc(+m.g.slice(1)); break; }
+      if (m.g === 'fly') { if (!flyBox) { flyOpen(true); toast(T.picked(ptName(), tr('От винта, скотина!', 'Clear Prop, Beasts!'))); } break; }
       if (Arcade.current()) arcClose();
       if (GAMES[m.g] && gameId !== m.g) { openGame(m.g, true); toast(T.picked(ptName(), GAMES[m.g].title)); } break;
     case 'close': if (Arcade.current() && arcNet) { arcClose(); toast(T.backToLobby(ptName())); } else if (gameId) { closeGame(true); toast(T.backToLobby(ptName())); } break;
@@ -20652,7 +20654,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612251200';
+const APP_VERSION = '202612252200';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -21620,24 +21622,40 @@ $('bGames').onclick = () => { S.gamesOpen = !S.gamesOpen; save(); renderGamesBtn
 renderGamesBtn();
 
 /* ---------------- new game: 3D animal dogfight, a page of its own (/ot-vinta/) shown over the app, so the call and the player search go on ---------------- */
-document.head.append(h('style', {}, '#bFly{display:block;position:relative;width:100%;height:164px;margin:8px 0 10px;border:0;border-radius:22px;overflow:hidden;padding:0;text-align:left;color:#fff;font:inherit;cursor:pointer;background:#5aa9d6 url(/ot-vinta/cover.webp) center 30%/cover;box-shadow:0 6px 0 rgba(0,0,0,.25)}#bFly:active{transform:translateY(3px)}#bFly::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,30,45,.9))}#bFly>*{position:absolute;z-index:1}#bFly .nw{left:12px;top:12px;background:#ffd60a;color:#1d1340;font-size:12px;font-weight:900;padding:4px 10px;border-radius:10px;letter-spacing:.5px}#bFly .tt{left:14px;right:14px;bottom:32px;font-size:22px;font-weight:900;line-height:1.1}#bFly .ds{left:14px;right:14px;bottom:12px;font-size:13px;font-weight:700}#flyBox{position:fixed;inset:0;z-index:9000;background:#8fc7e6}#flyBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#flyBox .flyOn{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:2;white-space:nowrap}'));
+document.head.append(h('style', {}, '#bFly{display:block;position:relative;width:100%;height:164px;margin:8px 0 10px;border:0;border-radius:22px;overflow:hidden;padding:0;text-align:left;color:#fff;font:inherit;cursor:pointer;background:#5aa9d6 url(/ot-vinta/cover.webp) center 30%/cover;box-shadow:0 6px 0 rgba(0,0,0,.25)}#bFly:active{transform:translateY(3px)}#bFly::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,30,45,.9))}#bFly>*{position:absolute;z-index:1}#bFly .nw{left:12px;top:12px;background:#ffd60a;color:#1d1340;font-size:12px;font-weight:900;padding:4px 10px;border-radius:10px;letter-spacing:.5px}#bFly .tt{left:14px;right:14px;bottom:32px;font-size:22px;font-weight:900;line-height:1.1}#bFly .ds{left:14px;right:14px;bottom:12px;font-size:13px;font-weight:700}#flyBox{position:fixed;inset:0;z-index:9000;background:#8fc7e6}#flyBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#flyV{position:absolute;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 10px);width:56px;height:56px;object-fit:cover;border-radius:16px;border:2px solid rgba(255,255,255,.8);background:#1d1340;z-index:1;pointer-events:none;display:none}#flyBox.bt #flyV{right:auto;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 250px);width:74px;height:94px}@media(max-height:520px){#flyV{right:auto;left:calc(env(safe-area-inset-left) + 110px)}#flyBox.bt #flyV{left:calc(50% - 32px);top:8px;width:64px;height:64px}}#flyBox .flyOn{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:2;white-space:nowrap}'));
 let flyBox = null;
-function flyLabels() { const b = $('bFly'); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, tr('От винта, скотина!', 'Clear Prop, Beasts!')), h('span', { className: 'ds' }, tr('3D-бой летающих зверей против ботов', '3D dogfight of flying beasts vs bots'))); }
-function flyOpen() {
+function flyLabels() { const b = $('bFly'); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, tr('От винта, скотина!', 'Clear Prop, Beasts!')), h('span', { className: 'ds' }, tr('3D-бой летающих зверей: вдвоём или с ботами', '3D dogfight of flying beasts: together or vs bots'))); }
+let flySt = '', flyPeer = '', flyReady = false;
+const flyPost = o => { try { flyBox.firstChild.contentWindow.postMessage(o, location.origin); } catch (e) {} };
+function flyOpen(remote) {
   if (flyBox) return;
-  track('game', { game: tr('От винта, скотина!', 'Clear Prop, Beasts!'), mode: 'bot' });
-  flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?lang=' + (LANG === 'ru' ? 'ru' : 'en'), allow: 'autoplay; fullscreen' }));
+  if (remote) { if (W.open) closeWatch(true); if (gameId) closeGame(true); if (Arcade.current()) arcClose(); }
+  track('game', { game: tr('От винта, скотина!', 'Clear Prop, Beasts!'), mode: online ? 'together' : 'bot' });
+  flySt = flyPeer = ''; flyReady = false;
+  flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?duet=1&lang=' + (LANG === 'ru' ? 'ru' : 'en'), allow: 'autoplay; fullscreen' }), h('video', { id: 'flyV', muted: true, autoplay: true, playsInline: true }));
   document.body.append(flyBox); setTimeout(() => { try { flyBox.firstChild.focus(); } catch (e) {} }, 300);
+  if (remote !== true && online) send({ t: 'open', g: 'fly' });
 }
-function flyClose() { if (flyBox) { flyBox.remove(); flyBox = null; } }
-$('bFly').onclick = flyOpen;
-window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.duet === 'close') flyClose(); });
-// somebody came while the game was open: offer to go back to the call
-setInterval(() => {
-  if (!flyBox) return; const b = flyBox.querySelector('.flyOn');
-  if (online && !b) flyBox.append(h('button', { className: 'btn y flyOn', on: { click: flyClose } }, '🎉 ' + tr(`${ptName()} в сети · к звонку`, `${ptName()} is online · back to the call`)));
-  else if (!online && b) b.remove();
-}, 1000);
+function flyClose() { if (!flyBox) return; flyBox.remove(); flyBox = null; if (online) send({ t: 'fly', m: { k: 'out', g: 1 } }); }
+function flySync() { // tell the game who is on the line, mirror the partner's video over it
+  if (!flyBox) return;
+  const p = JSON.stringify([online, ptName(), isA()]); if (flyReady && p !== flyPeer) { flyPeer = p; flyPost({ duet: 'peer', on: online, name: ptName(), host: isA() }); }
+  flyBox.classList.toggle('bt', flySt !== '' && flySt !== 'menu');
+  const v = $('flyV'), live = online && remoteStream && remoteStream.getVideoTracks().some(t => t.readyState === 'live'); if (live && v.srcObject !== remoteStream) { v.srcObject = remoteStream; v.muted = true; v.play().catch(() => {}); } v.style.display = live ? 'block' : 'none';
+  const b = flyBox.querySelector('.flyOn'), want = online && flySt === 'solo';
+  if (want && !b) flyBox.append(h('button', { className: 'btn y flyOn', on: { click: () => { flyPost({ duet: 'tomenu' }); send({ t: 'open', g: 'fly' }); } } }, '🎉 ' + tr(`${ptName()} в сети · играть вдвоём`, `${ptName()} is online · play together`)));
+  else if (!want && b) b.remove();
+}
+$('bFly').onclick = () => flyOpen();
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !flyBox || e.source !== flyBox.firstChild.contentWindow || !e.data) return; const d = e.data;
+  if (d.duet === 'close') flyClose();
+  if (d.duet === 'ready') { flyReady = true; flySync(); }
+  if (d.duet === 'state') { flySt = d.st; flySync(); }
+  if (d.duet === 'send' && online) send({ t: 'fly', m: d.m });
+  if (d.duet === 'invite' && online) send({ t: 'open', g: 'fly' });
+});
+setInterval(flySync, 500);
 flyLabels();
 applyStatic = wrapFn('applyStatic', () => flyLabels());
 
