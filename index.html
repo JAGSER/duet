@@ -15653,7 +15653,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612270400';
+const APP_VERSION = '202612270410';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -16631,7 +16631,7 @@ function flyOpen(remote) {
   if (remote) { if (W.open) closeWatch(true); if (gameId) closeGame(true); if (Arcade.current()) arcClose(); }
   track('game', { game: tr('От винта, скотина!', 'Clear Prop, Beasts!'), mode: online ? 'together' : 'bot' });
   flySt = flyPeer = ''; flyReady = false;
-  flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?duet=1&lang=' + (LANG === 'ru' ? 'ru' : 'en'), allow: 'autoplay; fullscreen' }), h('div', { id: 'flyCams' }, h('video', { id: 'flyL', muted: true, autoplay: true, playsInline: true }), h('video', { id: 'flyV', muted: true, autoplay: true, playsInline: true })));
+  flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?duet=1&lang=' + (LANG === 'ru' ? 'ru' : 'en') + '&v=' + APP_VERSION, allow: 'autoplay; fullscreen' }), h('div', { id: 'flyCams' }, h('video', { id: 'flyL', muted: true, autoplay: true, playsInline: true }), h('video', { id: 'flyV', muted: true, autoplay: true, playsInline: true })));
   document.body.append(flyBox); setTimeout(() => { try { flyBox.firstChild.focus(); } catch (e) {} }, 300);
   if (remote !== true && online) send({ t: 'open', g: 'fly' });
 }
