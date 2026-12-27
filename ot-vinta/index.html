@@ -90,7 +90,7 @@ h1,h2,.big{font-family:"Dela Gothic One",Nunito,sans-serif;font-weight:400;margi
 #tip{position:absolute;left:108px;right:64px;top:82px;max-width:330px;font-size:14px;line-height:1.25;color:var(--cream);text-shadow:0 1px 2px #12333b,0 0 6px #12333bcc;opacity:0;transition:opacity .3s}#tip.on{opacity:1}
 #stick{position:absolute;width:124px;height:124px;margin:-62px;border-radius:50%;border:3px solid #fff3d699;background:#12333b44;left:80px;bottom:0;top:calc(100% - 96px)}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:var(--cream);opacity:.9}
-@media(hover:hover) and (pointer:fine){#stick,#bst,#rr,#cry,.tch{display:none}#abl,#fire{pointer-events:none}#gl,#hud{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none'%3E%3Cg stroke='%2312333b' stroke-width='5'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='9' stroke='%23ffc83d' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23ffc83d'/%3E%3C/svg%3E") 16 16,crosshair}#tip{left:128px;font-size:15px}}
+@media(hover:hover) and (pointer:fine){#stick,#bst,#rr,#cry,.tch{display:none}#abl,#fire{pointer-events:none}#gl,#hud{cursor:none}#tip{left:128px;font-size:15px}}
 @media(max-height:520px){#map{top:92px;width:88px;height:88px}#card .tch{display:none}#rr{right:122px;bottom:98px;width:62px;height:62px}#abl{right:10px;bottom:140px;width:64px;height:64px}#map{top:82px}}
 @media(hover:none){.mir #fire{right:auto;left:16px}.mir #bst{right:auto;left:124px}.mir #rr{right:auto;left:32px}.mir #abl{right:auto;left:8px}.mir #ammo{right:auto;left:-4px}}
 @media(hover:none) and (max-height:520px){.mir #rr{left:122px}.mir #abl{left:10px;bottom:130px}}
@@ -668,7 +668,7 @@ function mouse(e) {
   if (b & 1 && !(was & 1) && !ui) K.f = 1; if (!(b & 1) && was & 1) K.f = 0;
   if (b & 2 && !(was & 2) && !ui && !me.dead) ability(me);
   if (!MS.on) { MS.d += Math.hypot(e.clientX - MS.px, e.clientY - MS.py); if (MS.d > 24) MS.on = true; } MS.px = e.clientX; MS.py = e.clientY; if (!MS.on) return;
-  let x = e.clientX - innerWidth / 2, y = innerHeight / 2 - e.clientY; const l = Math.hypot(x, y) || 1, k = Math.max(0, Math.min(1, l / (Math.min(innerWidth, innerHeight) * .42)) - .06) / .94; MS.x = x / l * k ** 1.35; MS.y = y / l * k ** 1.35;
+  let x = e.clientX - innerWidth / 2, y = innerHeight / 2 - e.clientY; const l = Math.hypot(x, y) || 1, k = Math.max(0, Math.min(1, l / (Math.min(innerWidth, innerHeight) * .42)) - .1) / .9; MS.x = x / l * k ** 1.35; MS.y = y / l * k ** 1.35;
 }
 for (const t of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(t, mouse);
 addEventListener('blur', () => { K.f = 0; MS.b = 0; msOff(); });
