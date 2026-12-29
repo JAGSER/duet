@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Hyperflow · Гиперпоток</title>
+<meta name="description" content="A space race at insane speed: jumps, loops, tunnels and portals between worlds. Play solo or race together over a video call. Right in the browser.">
+<link rel="canonical" href="https://duetplay.app/hyper/"><link rel="icon" href="/icon-192.png"><meta name="theme-color" content="#04060c">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Duet"><meta property="og:title" content="Hyperflow: space race for two"><meta property="og:description" content="A space race at insane speed: jumps, loops, tunnels and portals between worlds. Play solo or race together over a video call. Right in the browser.">
+<meta property="og:url" content="https://duetplay.app/hyper/"><meta property="og:image" content="https://duetplay.app/og/hyper-en.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,500;0,700;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f4f8ff;--dim:#b7c4d8;--a:#ff5a1f;--b:#49e6ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#04060c;color:var(--ink);font:500 16px/1.35 "Exo 2",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+.scr{position:fixed;inset:0;display:none;pointer-events:none}.on{display:block}
+</style></head><body>
+<canvas id="c"></canvas>
+<video id="iv" src="intro.mp4" muted playsinline preload="auto" disablepictureinpicture style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none"></video>
+<style>
+#hud{font-style:italic}
+#spd{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%) skewX(-6deg);text-align:center;text-shadow:0 2px 14px #000a}
+#spd b{display:block;font:900 italic clamp(46px,11vmin,92px)/.9 "Exo 2",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#spd span{font-size:15px;font-weight:700;color:var(--dim)}
+#nb{width:min(46vw,300px);height:9px;margin:8px auto 0;background:#ffffff26;border-radius:2px;overflow:hidden}#nb i{display:block;height:100%;width:100%;transform-origin:0 50%;background:var(--b)}
+#nb.f i{background:#fff}
+#pos{position:absolute;left:18px;top:14px;font:900 italic clamp(40px,10vmin,76px)/1 "Exo 2",sans-serif;text-shadow:0 2px 14px #000a}#pos small{font-size:.42em;color:var(--dim);font-weight:700}
+#rt{position:absolute;right:16px;top:14px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px #000c}
+#pr{width:132px;height:4px;background:#ffffff30;margin-top:6px;border-radius:2px;margin-left:auto}#pr{position:relative}#pr u{position:absolute;top:-4px;width:4px;height:12px;border-radius:2px;background:#ffd60a;display:none}#mt{margin-top:7px;font-size:15px;color:#ffe169}#tag{position:absolute;left:0;top:0;padding:2px 9px;border-radius:9px;background:#0a1220b8;color:#ffe169;font-weight:700;font-size:15px;white-space:nowrap;display:none}#pr i{display:block;height:100%;background:var(--a);width:0;border-radius:2px}
+#wn{position:absolute;left:0;right:0;top:21%;text-align:center;opacity:0;transform:translateX(40px) skewX(-6deg);transition:opacity .35s,transform .5s cubic-bezier(.1,.8,.2,1);text-shadow:0 2px 22px #000b}
+#wn.on2{opacity:1;transform:translateX(0) skewX(-6deg)}#wn b{display:block;font:900 italic clamp(36px,9vmin,84px)/1 "Exo 2",sans-serif}#wn span{font-size:clamp(16px,2.6vmin,22px);font-weight:700}
+#cd{position:absolute;inset:0;display:grid;place-items:center;font:900 italic clamp(120px,34vmin,300px)/1 "Exo 2",sans-serif;text-shadow:0 0 60px #000a;padding-bottom:18vh}
+#nt{position:absolute;left:0;right:0;top:34%;text-align:center;font:900 italic clamp(24px,5.4vmin,44px)/1 "Exo 2",sans-serif;color:#7dffd9;text-shadow:0 2px 14px #000b;opacity:0}#nt.go2{animation:nt 1.1s ease-out}@keyframes nt{0%{opacity:0;transform:translateY(14px) skewX(-6deg)}15%,60%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-22px) skewX(-6deg)}}
+#tl{position:absolute;left:14px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:auto}#tl button{width:48px;height:48px;border-radius:50%;background:#0a1220a6;display:grid;place-items:center}
+#tl svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(orientation:landscape){#spd{left:26px;transform:skewX(-6deg);text-align:left;bottom:max(20px,env(safe-area-inset-bottom))}#spd b{font-size:clamp(44px,15vmin,92px)}#nb{margin:8px 0 0;width:min(28vw,280px)}#tl{left:50%;transform:translateX(-50%);bottom:auto;top:12px;opacity:.75}}
+@media(orientation:portrait){#tl{top:74px;bottom:auto;flex-direction:column}#pos{font-size:52px}#spd{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 6px)}#nb{width:38vw}}
+</style>
+<div id="hud" class="scr">
+ <div id="pos"><span id="pn">8</span><small>/8</small></div>
+ <div id="rt"><div id="tm">0:00.0</div><div id="pr"><i></i><u></u></div><div id="mt"></div></div>
+ <div id="wn"><b></b><span></span></div><div id="cd"></div><div id="nt"></div><div id="tag"></div>
+ <div id="spd"><b>0</b><span id="kmh">км/ч</span><div id="nb"><i></i></div></div>
+ <div id="tl"><button id="bm" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button></div>
+</div>
+<style>
+#menu{background:linear-gradient(180deg,#04060c99 0,#04060c00 30%,#04060c00 52%,#04060ce0 100%)}
+#menu h1{position:absolute;left:0;right:0;top:max(5vh,env(safe-area-inset-top));margin:0;text-align:center;font:900 italic clamp(44px,13vmin,120px)/.95 "Exo 2",sans-serif;letter-spacing:-.035em;transform:skewX(-6deg);text-shadow:0 4px 40px #0009}
+#mb{position:absolute;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));pointer-events:auto;display:grid;gap:14px;justify-items:center;padding:0 16px}
+.rw{display:flex;gap:10px;justify-content:center;max-width:100%}
+#pts button{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff40,inset -6px -8px 14px #0007,inset 5px 6px 10px #ffffff50}#pts button.s{box-shadow:0 0 0 3px #fff,inset -6px -8px 14px #0007,inset 5px 6px 10px #ffffff50}
+#wl{overflow-x:auto;justify-content:flex-start;scrollbar-width:none;padding:4px;touch-action:pan-x}#wl::-webkit-scrollbar{display:none}
+#wl button{flex:none;padding:0 16px;border-radius:6px;font-weight:700;background:linear-gradient(110deg,var(--c1),var(--c2));transform:skewX(-8deg);color:#fff;text-shadow:0 1px 5px #000c;opacity:.78}#wl button.s{opacity:1;box-shadow:0 0 0 2px #fff}
+.go{padding:0 34px;height:62px;border-radius:8px;font:900 italic 25px/1 "Exo 2",sans-serif;transform:skewX(-8deg);background:var(--a);color:#fff;box-shadow:0 10px 40px #ff5a1f66}.go.b{background:#e9f4ff;color:#0a1a30;box-shadow:0 10px 40px #0006}
+[hidden]{display:none!important}#duo{display:grid;gap:8px;justify-items:center;max-width:100%}#duo .go{background:#ffd60a;color:#1d1340;box-shadow:0 10px 40px #0006;padding:0 26px}#pt{font-weight:700;font-size:15px;text-align:center}#menu.two .rw .go{height:50px;font-size:20px;padding:0 24px;background:#e9f4ff;color:#0a1a30;box-shadow:none}#duet{position:fixed;z-index:6;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));padding:0 16px;border-radius:14px;background:#0a1220c0;font-weight:700}body.dt #menu h1{top:max(84px,8vh)}#hp{margin:0;font-size:15px;color:var(--dim);text-align:center}
+#end{background:#04060c73}#end>div{position:absolute;left:0;right:0;top:50%;transform:translateY(-54%);text-align:center;pointer-events:auto;display:grid;gap:16px;justify-items:center;padding:0 16px}
+#pau{background:#04060cb0}#pau.on{pointer-events:auto}#pau>div{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:grid;gap:22px;justify-items:center;padding:0 16px}#st{display:grid;gap:10px;width:min(300px,84vw)}#st button{height:50px;border-radius:6px;font-weight:700;font-size:17px;background:#0a1220d0;box-shadow:inset 0 0 0 1px #ffffff38}
+@media(orientation:landscape){body.dt #tl{left:150px;transform:none}body.dt #menu h1{top:max(60px,8vh)}}#ep.w{font-size:clamp(44px,14vmin,120px)}#ep{font:900 italic clamp(72px,24vmin,200px)/.85 "Exo 2",sans-serif;transform:skewX(-6deg)}#es{font-size:clamp(17px,3vmin,24px);font-weight:700}
+#load{background:#04060c;display:grid;place-items:center;transition:opacity .6s}#load.hd{opacity:0}#load div{width:min(70vw,360px);text-align:center;font:900 italic 30px/1.2 "Exo 2",sans-serif}#load p{height:5px;background:#ffffff22;border-radius:3px;overflow:hidden;margin:14px 0 0}#load i{display:block;height:100%;width:0;background:var(--a)}
+@media(max-height:480px){#pau>div{gap:12px}#st{width:auto;grid-auto-flow:column}#st button{padding:0 16px}#mb{gap:8px}.go{height:50px}#hp{display:none}#mb .rw{gap:8px}}
+</style>
+<div id="menu" class="scr"><h1>ГИПЕРПОТОК</h1><div id="mb"><div class="rw" id="pts"></div><div class="rw" id="wl"></div><div id="duo" hidden><button class="go" id="b2"></button><span id="pt"></span></div><div class="rw"><button class="go" id="bg">Гонка</button><button class="go b" id="bf">Полёт</button></div><p id="hp"></p></div></div>
+<div id="pau" class="scr"><div><button class="go" id="br">Продолжить</button><div id="st"><button id="bc"></button><button id="bs"></button><button id="bv"></button></div><button class="go b" id="bq">В меню</button></div></div>
+<div id="end" class="scr"><div><div id="ep">1</div><div id="es"></div><div class="rw"><button class="go" id="ba">Ещё раз</button><button class="go b" id="bx">Меню</button></div></div></div>
+<button id="duet" hidden>← Дуэт</button>
+<div id="load" class="scr on" style="display:grid"><div><span id="lt">Зажигаю звёзды</span><p><i></i></p></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module" src="main.js"></script>
+<script>if(parent===window&&location.hostname.indexOf('duetplay.app')>=0){var u=document.createElement('script');u.defer=true;u.src='https://cloud.umami.is/script.js';u.setAttribute('data-website-id','cb0ec999-076a-4bd0-ad61-49313a08c950');u.setAttribute('data-auto-track','false');u.onload=function(){var r='';try{var q=new URL(document.referrer);if(q.hostname.indexOf('duetplay.app')<0)r=q.origin+q.pathname}catch(e){}try{umami.track(function(p){return Object.assign({},p,{url:'/hyper/',referrer:r})})}catch(e){}};document.head.append(u)}</script>
+</body></html>

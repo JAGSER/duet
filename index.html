@@ -390,7 +390,8 @@ html[data-skin=juicy] .lvlrow:has(#modeSeg){margin:-2px 0 12px}
     <div id="lobby">
       <div class="lobbybar hidden" id="lobbyBar"><span id="lobbyText"></span><div class="lbtns" id="lobbyBtns"></div></div>
       <button class="btn c w" id="bFind" style="margin:4px 0 6px">🔍 Найти игрока</button>
-      <button id="bFly"></button>
+      <button id="bFly" class="bnew"></button>
+      <button id="bHyper" class="bnew"></button>
       <button class="btn w bwatch bgames" id="bGames" style="margin:4px 0 6px"></button>
       <div class="pending hidden" id="pendingBar"><span id="pendingText"></span><button class="btn g" id="pendingCancel">✕</button></div>
       <div id="gamesBox" hidden>
@@ -13936,10 +13937,10 @@ function onData(m) {
     case 'react': if (REACTS.includes(m.e)) floaty(m.e); roomRelay(m); break;
     case 'moment': if (m.k === 'scream') takeMoment(`${ptName()} ${tr('кричит! 😱', 'is screaming! 😱')}`); break;
     case 'wave': bigWave(); vibrate([100, 60, 100]); tune(880, 660, 880); toast(T.waved(ptName())); break;
-    case 'fly': if (flyBox && flyReady) flyPost({ duet: 'msg', m: m.m }); break;
+    case 'fly': if (flyBox && flyReady && (m.g || 'fly') === flyKey) flyPost({ duet: 'msg', m: m.m }); break;
     case 'arc': if (window.Arcade) Arcade.receive(m.m); break;
     case 'open': if (typeof m.g === 'string' && m.g[0] === 'a' && window.Arcade) { remoteArc(+m.g.slice(1)); break; }
-      if (m.g === 'fly') { if (!flyBox) { flyOpen(true); toast(T.picked(ptName(), tr('Хвост пропеллером!', 'Tails Up!'))); } break; }
+      if (FLYG[m.g]) { if (flyBox && flyKey !== m.g) flyClose(); if (!flyBox) { flyOpen(true, m.g); toast(T.picked(ptName(), flyTitle(m.g))); } break; }
       if (Arcade.current()) arcClose();
       if (GAMES[m.g] && gameId !== m.g) { openGame(m.g, true); toast(T.picked(ptName(), GAMES[m.g].title)); } break;
     case 'close': if (Arcade.current() && arcNet) { arcClose(); toast(T.backToLobby(ptName())); } else if (gameId) { closeGame(true); toast(T.backToLobby(ptName())); } break;
@@ -15653,7 +15654,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612291945';
+const APP_VERSION = '202612292210';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -16621,23 +16622,26 @@ $('bGames').onclick = () => { S.gamesOpen = !S.gamesOpen; save(); renderGamesBtn
 renderGamesBtn();
 
 /* ---------------- new game: 3D animal dogfight, a page of its own (/ot-vinta/) shown over the app, so the call and the player search go on ---------------- */
-document.head.append(h('style', {}, '#bFly{display:block;position:relative;width:100%;height:164px;margin:8px 0 10px;border:0;border-radius:22px;overflow:hidden;padding:0;text-align:left;color:#fff;font:inherit;cursor:pointer;background:#5aa9d6 url(/ot-vinta/cover.webp) center 30%/cover;box-shadow:0 6px 0 rgba(0,0,0,.25)}#bFly:active{transform:translateY(3px)}#bFly::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,30,45,.9))}#bFly>*{position:absolute;z-index:1}#bFly .nw{left:12px;top:12px;background:#ffd60a;color:#1d1340;font-size:12px;font-weight:900;padding:4px 10px;border-radius:10px;letter-spacing:.5px}#bFly .tt{left:14px;right:14px;bottom:14px;font-size:22px;font-weight:900;line-height:1.1}#flyBox{position:fixed;inset:0;z-index:9000;background:#8fc7e6}#flyBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#flyCams{position:absolute;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;z-index:1;pointer-events:none}#flyCams video{width:46px;height:58px;object-fit:cover;border-radius:13px;border:2px solid #fff;background:#1d1340;box-shadow:0 3px 8px rgba(0,0,0,.3)}#flyL{transform:scaleX(-1)}#flyV{border-color:#ffd60a!important}#flyBox.bt #flyCams{right:auto;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 196px);flex-direction:column-reverse}#flyBox.bt #flyCams #flyV{width:74px;height:94px}#flyBox.bt #flyCams #flyL{width:52px;height:66px}@media(max-height:520px){#flyCams{right:auto;left:calc(env(safe-area-inset-left) + 110px)}#flyBox.bt #flyCams{left:50%;top:8px;transform:translateX(-50%);flex-direction:row}#flyBox.bt #flyCams #flyV,#flyBox.bt #flyCams #flyL{width:56px;height:56px}}#flyBox .flyOn{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:2;white-space:nowrap}'));
+document.head.append(h('style', {}, '.bnew{display:block;position:relative;width:100%;height:164px;margin:8px 0 10px;border:0;border-radius:22px;overflow:hidden;padding:0;text-align:left;color:#fff;font:inherit;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)}.bnew:active{transform:translateY(3px)}.bnew::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,30,45,.9))}.bnew>*{position:absolute;z-index:1}.bnew .nw{left:12px;top:12px;background:#ffd60a;color:#1d1340;font-size:12px;font-weight:900;padding:4px 10px;border-radius:10px;letter-spacing:.5px}.bnew .tt{left:14px;right:14px;bottom:14px;font-size:22px;font-weight:900;line-height:1.1}#bFly{background:#5aa9d6 url(/ot-vinta/cover.webp) center 30%/cover}#bHyper{background:#0b1226 url(/hyper/cover.webp) center 55%/cover}#flyBox{position:fixed;inset:0;z-index:9000;background:#8fc7e6}#flyBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#flyCams{position:absolute;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;z-index:1;pointer-events:none}#flyCams video{width:46px;height:58px;object-fit:cover;border-radius:13px;border:2px solid #fff;background:#1d1340;box-shadow:0 3px 8px rgba(0,0,0,.3)}#flyL{transform:scaleX(-1)}#flyV{border-color:#ffd60a!important}#flyBox.bt #flyCams{right:auto;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 196px);flex-direction:column-reverse}#flyBox.bt #flyCams #flyV{width:74px;height:94px}#flyBox.bt #flyCams #flyL{width:52px;height:66px}@media(max-height:520px){#flyCams{right:auto;left:calc(env(safe-area-inset-left) + 110px)}#flyBox.bt #flyCams{left:50%;top:8px;transform:translateX(-50%);flex-direction:row}#flyBox.bt #flyCams #flyV,#flyBox.bt #flyCams #flyL{width:56px;height:56px}}#flyBox .flyOn{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:2;white-space:nowrap}'));
 let flyBox = null;
-function flyLabels() { const b = $('bFly'); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, tr('Хвост пропеллером!', 'Tails Up!'))); }
+// games that live on pages of their own; key = what goes over the wire and into invites
+const FLYG = { fly: { dir: '/ot-vinta/', en: 'en.html', slug: 'ot-vinta', btn: 'bFly', ru: 'Хвост пропеллером!', n: 'Tails Up!', icon: '🐏', bg: '#8fc7e6', d: ['Летающие звери: воздушный бой и гонка', 'Flying beasts: air battle and race'], g: 'linear-gradient(135deg,#5aa9d6,#e8a22c)' }, hyper: { dir: '/hyper/', en: '', slug: 'hyper', btn: 'bHyper', ru: 'Гиперпоток', n: 'Hyperflow', icon: '🏎️', bg: '#04060c', d: ['Космическая гонка на огромной скорости', 'A space race at insane speed'], g: 'linear-gradient(135deg,#0b3f8f,#ff5a1f)' } };
+let flyKey = 'fly'; const flyTitle = k => tr(FLYG[k || flyKey].ru, FLYG[k || flyKey].n);
+function flyLabels() { for (const k in FLYG) { const b = $(FLYG[k].btn); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, flyTitle(k))); } }
 let flySt = '', flyPeer = '', flyReady = false;
 const flyPost = o => { try { flyBox.firstChild.contentWindow.postMessage(o, location.origin); } catch (e) {} };
-function flyOpen(remote) {
-  if (flyBox) return;
+function flyOpen(remote, k = 'fly') {
+  if (flyBox) return; flyKey = k;
   if (remote) { if (W.open) closeWatch(true); if (gameId) closeGame(true); if (Arcade.current()) arcClose(); }
-  track('game', { game: tr('Хвост пропеллером!', 'Tails Up!'), mode: online ? 'together' : 'bot' });
+  track('game', { game: flyTitle(), mode: online ? 'together' : 'bot' });
   flySt = flyPeer = ''; flyReady = false;
-  flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?duet=1&lang=' + (LANG === 'ru' ? 'ru' : 'en') + '&v=' + APP_VERSION, allow: 'autoplay; fullscreen' }), h('div', { id: 'flyCams' }, h('video', { id: 'flyL', muted: true, autoplay: true, playsInline: true }), h('video', { id: 'flyV', muted: true, autoplay: true, playsInline: true })));
+  flyBox = h('div', { id: 'flyBox', style: 'background:' + FLYG[k].bg }, h('iframe', { src: FLYG[k].dir + (LANG === 'ru' ? '' : FLYG[k].en) + '?duet=1&lang=' + (LANG === 'ru' ? 'ru' : 'en') + '&v=' + APP_VERSION, allow: 'autoplay; fullscreen' }), h('div', { id: 'flyCams' }, h('video', { id: 'flyL', muted: true, autoplay: true, playsInline: true }), h('video', { id: 'flyV', muted: true, autoplay: true, playsInline: true })));
   document.body.append(flyBox); setTimeout(() => { try { flyBox.firstChild.focus(); } catch (e) {} }, 300);
-  if (remote !== true && online) send({ t: 'open', g: 'fly' });
+  if (remote !== true && online) send({ t: 'open', g: flyKey });
 }
 const flyCv = () => { try { return flyBox ? flyBox.firstChild.contentWindow.game.grab() : null; } catch (e) { return null; } };
-function flyMoment(d) { const info = { title: tr('Хвост пропеллером!', 'Tails Up!'), result: d.result, mine: +d.mine || 0, mode: online ? 'duo' : 'solo' }; if (d.kind === 'end' && d.race && d.result === 'draw') { const n = 7 - info.mine; addPoints(info.mine + 5, 'draw'); setTimeout(() => takeMoment(`🏁 ${S.me.name}: ${tr(n + ' место', n === 2 ? '2nd place' : '3rd place')} «${info.title}»`, false), 900); } else if (d.kind === 'end' || d.kind === 'drama') Arcade.onMoment(d.kind, info); if (d.kind === 'end') shotsThisGame = 0; }
-function flyClose() { if (!flyBox) return; flyBox.remove(); flyBox = null; if (online) send({ t: 'fly', m: { k: 'out', g: 1 } }); }
+function flyMoment(d) { const info = { title: flyTitle(), result: d.result, mine: +d.mine || 0, mode: online ? 'duo' : 'solo' }; if (d.kind === 'end' && d.race && d.result === 'draw') { const n = 7 - info.mine; addPoints(info.mine + 5, 'draw'); setTimeout(() => takeMoment(`🏁 ${S.me.name}: ${tr(n + ' место', n === 2 ? '2nd place' : '3rd place')} «${info.title}»`, false), 900); } else if (d.kind === 'end' || d.kind === 'drama') Arcade.onMoment(d.kind, info); if (d.kind === 'end') shotsThisGame = 0; }
+function flyClose() { if (!flyBox) return; flyBox.remove(); flyBox = null; if (online) send({ t: 'fly', g: flyKey, m: { k: 'out', g: 1 } }); }
 function flySync() { // tell the game who is on the line, mirror the partner's video over it
   if (!flyBox) return;
   const p = JSON.stringify([online, ptName(), isA()]); if (flyReady && p !== flyPeer) { flyPeer = p; flyPost({ duet: 'peer', on: online, name: ptName(), host: isA() }); }
@@ -16645,25 +16649,25 @@ function flySync() { // tell the game who is on the line, mirror the partner's v
   const v = $('flyV'), live = online && remoteStream && remoteStream.getVideoTracks().some(t => t.readyState === 'live'); if (live && v.srcObject !== remoteStream) { v.srcObject = remoteStream; v.muted = true; v.play().catch(() => {}); } v.style.display = live ? 'block' : 'none';
   const l = $('flyL'), mine = localStream && localStream.getVideoTracks().some(t => t.readyState === 'live'), src = $('localV').srcObject || localStream; if (mine && l.srcObject !== src) { l.srcObject = src; l.muted = true; l.play().catch(() => {}); } l.style.display = mine ? 'block' : 'none';
   const b = flyBox.querySelector('.flyOn'), want = online && flySt === 'solo';
-  if (want && !b) flyBox.append(h('button', { className: 'btn y flyOn', on: { click: () => { flyPost({ duet: 'tomenu' }); send({ t: 'open', g: 'fly' }); } } }, '🎉 ' + tr(`${ptName()} в сети · играть вдвоём`, `${ptName()} is online · play together`)));
+  if (want && !b) flyBox.append(h('button', { className: 'btn y flyOn', on: { click: () => { flyPost({ duet: 'tomenu' }); send({ t: 'open', g: flyKey }); } } }, '🎉 ' + tr(`${ptName()} в сети · играть вдвоём`, `${ptName()} is online · play together`)));
   else if (!want && b) b.remove();
 }
-$('bFly').onclick = () => flyOpen();
+for (const k in FLYG) $(FLYG[k].btn).onclick = () => flyOpen(false, k);
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !flyBox || e.source !== flyBox.firstChild.contentWindow || !e.data) return; const d = e.data;
   if (d.duet === 'close') flyClose();
-  if (d.duet === 'share') shareGameInvite('fly');
+  if (d.duet === 'share') shareGameInvite(flyKey);
   if (d.duet === 'moment') flyMoment(d);
   if (d.duet === 'ready') { flyReady = true; flySync(); }
   if (d.duet === 'state') { flySt = d.st; flySync(); }
-  if (d.duet === 'send' && online) send({ t: 'fly', m: d.m });
-  if (d.duet === 'invite' && online) send({ t: 'open', g: 'fly' });
+  if (d.duet === 'send' && online) send({ t: 'fly', g: flyKey, m: d.m });
+  if (d.duet === 'invite' && online) send({ t: 'open', g: flyKey });
 });
 setInterval(flySync, 500);
 document.head.append(h('style', {}, 'body:has(#flyBox) #shareSheet{z-index:9500}body:has(#flyBox) .toast,body:has(#flyBox) .shotflash,body:has(#flyBox) .clipRec{z-index:9600}'));
 // «Позвать друга» on the game's own page leads here: open the game with the invite sheet over it
-const FLY_INV = new URLSearchParams(location.search).has('fly'); if (FLY_INV) { try { const u = new URL(location.href); u.searchParams.delete('fly'); history.replaceState(null, '', u.toString()); } catch (e) {} }
-let flyInvDone = !FLY_INV; const flyInvite = () => { if (flyInvDone) return; flyInvDone = true; setTimeout(() => { flyOpen(); if (!online) shareGameInvite('fly'); }, 500); };
+const FLY_INV = Object.keys(FLYG).find(k => new URLSearchParams(location.search).has(k)); if (FLY_INV) { try { const u = new URL(location.href); u.searchParams.delete(FLY_INV); history.replaceState(null, '', u.toString()); } catch (e) {} }
+let flyInvDone = !FLY_INV; const flyInvite = () => { if (flyInvDone) return; flyInvDone = true; setTimeout(() => { flyOpen(false, FLY_INV); if (!online) shareGameInvite(FLY_INV); }, 500); };
 flyLabels();
 applyStatic = wrapFn('applyStatic', () => flyLabels());
 
@@ -17542,20 +17546,20 @@ const invKey = p => typeof p === 'number' ? 'a' + p : String(p);
 const invPend = k => k[0] === 'a' && /^a\d+$/.test(k) ? +k.slice(1) : k;
 function invSlug(k) {
   if (k === 'w') return 'movie';
-  if (k === 'fly') return 'ot-vinta';
+  if (FLYG[k]) return FLYG[k].slug;
   if (/^a\d+$/.test(k)) { const g = Arcade.games.find(x => x.n === +k.slice(1)); return g ? g.id : null; }
   return INV_CLASSIC[k] || null;
 }
 function invFromSlug(s) {
   s = String(s || '').toLowerCase();
   if (s === 'movie') return 'w';
-  if (s === 'ot-vinta') return 'fly';
+  for (const k in FLYG) if (FLYG[k].slug === s) return k;
   for (const k in INV_CLASSIC) if (INV_CLASSIC[k] === s) return k;
   const g = Arcade.games.find(x => x.id === s); return g ? 'a' + g.n : null;
 }
 function invInfo(k) {
   if (k === 'w') return { icon: '🍿', title: tr('Кино вдвоём', 'Movie night'), desc: tr('Смотрим фильм синхронно и видим реакции друг друга', 'Watch in sync and see each other\'s reactions'), bg: 'linear-gradient(135deg,#7b2ff7,#f107a3)' };
-  if (k === 'fly') return { icon: '🐏', title: tr('Хвост пропеллером!', 'Tails Up!'), desc: tr('Летающие звери: воздушный бой и гонка', 'Flying beasts: air battle and race'), bg: 'linear-gradient(135deg,#5aa9d6,#e8a22c)' };
+  if (FLYG[k]) return { icon: FLYG[k].icon, title: flyTitle(k), desc: tr(...FLYG[k].d), bg: FLYG[k].g };
   if (/^a\d+$/.test(k)) { const g = Arcade.games.find(x => x.n === +k.slice(1)); return g ? { icon: g.icon, title: g.title, desc: g.desc, bg: g.bg } : null; }
   const G = GAMES[k]; return G ? { icon: G.icon, title: G.title, desc: G.desc, bg: G.bg } : null;
 }
@@ -17651,7 +17655,7 @@ startMain = wrapFn('startMain', null, () => {
 checkPending = function () {
   if (!online || S.pending == null || Arcade.current() || gameId || (typeof W !== 'undefined' && W.open)) return;
   const p = S.pending; S.pending = null; save();
-  setTimeout(() => { if (!online) return; if (typeof p === 'number') openArc(p); else if (p === 'fly') { if (flyBox) send({ t: 'open', g: 'fly' }); else flyOpen(); } else if (p === 'w') openWatch(); else if (GAMES[p]) openGame(p); }, 700);
+  setTimeout(() => { if (!online) return; if (typeof p === 'number') openArc(p); else if (FLYG[p]) { if (flyBox && flyKey === p) send({ t: 'open', g: p }); else { if (flyBox) flyClose(); flyOpen(false, p); } } else if (p === 'w') openWatch(); else if (GAMES[p]) openGame(p); }, 700);
 };
 function invWaitText() {
   const inf = invInfo(invKey(S.pending)), t = inf ? inf.title : '';
