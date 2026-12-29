@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VC, tint, cyl, ico } from './zveri.js';
+import { life } from './zhiv.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h), WX = 1.4, DS = 4;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const rand = (a, b) => a + (b - a) * Math.random();
@@ -40,27 +41,36 @@ export function place(X) {
   const { Site, H, gate, solidSph, solidCyl, rr, rnd, occ, trees } = X, q = P;
   X.barn(q('barn').x, q('barn').z, q('barn').yaw, '#c5432f'); X.viaduct(VX0, VZ, 0); X.rockArch(q('arch').x, q('arch').z, q('arch').yaw); X.log(q('log').x, q('log').z, q('log').yaw); X.greenhouse(q('green').x, q('green').z, q('green').yaw);
   X.windmill(350, -92, -1.9, '#d5583a'); X.windmill(214, -88, .9, '#3f7f8c'); X.windmill(318, -176, -1.1, '#e0a63a'); X.waterTower(120, 118, .4);
-  coop(q('coop').x, q('coop').z, q('coop').yaw);
+  coop(X, q('coop').x, q('coop').z, q('coop').yaw);
   /* деревня: улица вдоль маршрута */
   let i = 0; const turn = T.yaw; for (const f of [-70, -48, -26, 26, 48, 70]) for (const s of [1, -1]) { const [x, z] = tw(s * (17 + rr(0, 2)), f + rr(-1.5, 1.5)); X.house(x, z, turn - s * PI / 2, i++); }
   for (const l of [36, 58, -36, -58]) for (const s of [1, -1]) { const [x, z] = tw(l, s * 16); X.house(x, z, turn + (s > 0 ? PI : 0), i++); }
   { const S = new Site(T.x, T.z, 0, undefined, 12); S.geo(cyl(5, 5.4, 1.6, 20), 0, .8, 0, '#d8c8ae').geo(cyl(4.3, 4.3, .4, 20), 0, 1.6, 0, '#59b4d1').geo(cyl(.7, 1, 4, 10), 0, 2.6, 0, '#d8c8ae').geo(cyl(2.2, .6, .9, 14), 0, 4.8, 0, '#d8c8ae'); const p = S.w(0, 0, 0); solidCyl(p.x, p.z, p.y, p.y + 5, 2.4); }
-  for (const f of [-58, -37, 37, 59]) { const [x, z] = tw(0, f), S = new Site(x, z, turn); S.box(24, .12, .12, 0, 13.2, 0, '#7a5236', 0, 0); for (const s of [1, -1]) S.box(.4, 13.6, .4, s * 11.6, 6.6, 0, '#7a5236', 0, 0); }
+  for (const f of [-58, -37, 37, 59]) { const [x, z] = tw(0, f), S = new Site(x, z, turn); for (const s of [1, -1]) S.box(.4, 13.6, .4, s * 11.6, 6.6, 0, '#7a5236', 0, 0); }
   /* ярмарка у старта: лавки под полосатыми навесами */
   const st = at(0), cl = ['#d5583a', '#2e8f98', '#e0a63a', '#7b57b5', '#5d9f3c', '#e2577f'];
-  for (let k = 0; k < 8; k++) { const s = k % 2 ? 1 : -1, d = -34 + (k >> 1) * 21, a = at(d / DS), l = s * 24, S = new Site(a.x + a.tz * l, a.z - a.tx * l, a.yaw - s * PI / 2, undefined, 7), c = cl[k % 6]; S.box(8, 2.2, 2.4, 0, 1.1, 1.6, '#a5734c'); for (const e of [1, -1]) S.box(.3, 5, .3, e * 4, 2.5, 2.6, '#7a5236', 0, 0).box(.3, 5.8, .3, e * 4, 2.9, -1.6, '#7a5236', 0, 0); for (let j = 0; j < 6; j++) S.box(1.45, .2, 5.6, -3.7 + j * 1.48, 5.5, .6, j % 2 ? '#fff6e2' : c, [.18, 0, 0], 0); for (let j = 0; j < 9; j++) S.geo(ico(.42, 1), -3.4 + j * .85, 2.6, 1.6 + (j % 2) * .6, ['#ef4630', '#f5832a', '#9ccb4f'][(j + k) % 3]); }
+  for (let k = 0; k < 8; k++) { const s = k % 2 ? 1 : -1, d = 4 + (k >> 1) * 19, a = at(d / DS), l = s * 25, S = new Site(a.x + a.tz * l, a.z - a.tx * l, a.yaw - s * PI / 2, undefined, 7), c = cl[k % 6]; S.box(8, 2.2, 2.4, 0, 1.1, 1.6, '#a5734c'); for (const e of [1, -1]) S.box(.3, 5, .3, e * 4, 2.5, 2.6, '#7a5236', 0, 0).box(.3, 5.8, .3, e * 4, 2.9, -1.6, '#7a5236', 0, 0); for (let j = 0; j < 6; j++) S.box(1.45, .2, 5.6, -3.7 + j * 1.48, 5.5, .6, j % 2 ? '#fff6e2' : c, [.18, 0, 0], 0); for (let j = 0; j < 9; j++) S.geo(ico(.42, 1), -3.4 + j * .85, 2.6, 1.6 + (j % 2) * .6, ['#ef4630', '#f5832a', '#9ccb4f'][(j + k) % 3]); }
   /* водяная мельница на берегу */
   { const wx = riverX(70) + 34, S = new Site(wx, 70, 0, 4, 18); S.box(13, 16, 16, 4, 4, 0, '#d8c8ae').box(13.6, 1, 16.6, 4, 5, 0, '#7a5236', 0, 0); S.roof(13, 6, 16, 12, 1.4, '#b8452f', '#d8c8ae', 1); for (const y of [2.5, 8]) for (const k of [-4, 4]) S.box(.4, 2.6, 2, 10.6, y, k, '#4d7f96', 0, 0); S.box(9, 1, 1, -5, 1, 0, '#6b4630'); X.wheel = S.w(-8.6, 1, 0); }
   grotto();
   /* вишнёвый сад рядами, лётная аллея посередине */
   const o = K.orch, i0 = KI[K.barn] + 10, i1 = KI[K.orch + 1] + 2; for (let j = i0; j <= i1; j += 3) for (const l of [-34, -23, -12.5, 12.5, 23, 34]) { const a = main[j], x = a.x + a.tz * l, z = a.z - a.tx * l; if (Math.abs(x - riverX(z)) > 44 && H(x, z) > 3) trees.push([3, x, z, rr(1.05, 1.35)]); }
   /* тополя вдоль дороги к старту и ивы у озера */
-  for (let j = KI[K.town] + 26; j < KI[K.town] + 44; j += 4) for (const l of [-15, 15]) { const a = at(j); trees.push([1, a.x + a.tz * l, a.z - a.tx * l, 1.25]); }
+  for (let j = KI[K.town] + 26; j < KI[K.town] + 44; j += 4) for (const l of [-15, 15]) { const a = at(j); if (Math.hypot(a.x - st.x, a.z - st.z) > 90) trees.push([1, a.x + a.tz * l, a.z - a.tx * l, 1.25]); }
   for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * PI + .2, x = LK[0] + Math.cos(a) * 88, z = LK[1] + Math.sin(a) * 66; if (H(x, z) > 2.5 && main.every(m => (m.x - x) ** 2 + (m.z - z) ** 2 > 324)) trees.push([0, x, z, rr(1.1, 1.7)]); }
   /* коридор маршрута держим свободным от деревьев, но не вырубаем широкую просеку */
-  for (let j = 0; j < N; j += 2) occ.push([main[j].x, main[j].z, 9.5]);
+  for (let j = 0; j < N; j += 2) occ.push([main[j].x, main[j].z, 9.5]); for (let j = -18; j < 4; j += 2) { const a = at(j); occ.push([a.x, a.z, 30]); }
 
-  function coop(x, z, ry) {
+  function grotto() { // каменный холм лежит на реке, вода уходит под него
+    const cs = ['#b09a86', '#a08c7a', '#bba58f']; for (let z = HP[0]; z <= HP[1] - 14; z += 8) { const cx = riverX(z), e = Math.min(z - HP[0], HP[1] - 14 - z), top = ss(-6, 24, e);
+      for (let k = -5; k <= 5; k++) { const x = cx + k * 8.4 + rr(-1, 1), a = 1 - (k / 6.4) ** 2, r = rr(7.6, 9.2), y = r - 1.4 + rr(-.4, .7) + (Math.abs(k) > 3 ? 1.5 : 0); new Site(x, z, 0, y).geo(ico(r, 1), 0, 0, 0, cs[(k + 5 + z) % 3 | 0] || cs[0], [rr(0, 3), rr(0, 3), 0], { flat: 1, moss: 1 }); solidSph(x, y, z, r * .95);
+        if (Math.abs(k) < 5 && top > .15) { const R2 = rr(8, 10), Y = 9 + top * 9 * a; new Site(x, z + 3, 0, Y).geo(ico(R2, 1), 0, 0, 0, '#6f9f48', [0, rr(0, 3), 0], { s: V(1.15, .8, 1.15) }); solidSph(x, Y, z + 3, R2 * .86); if (rnd() < .5) trees.push([rnd() < .6 ? 0 : 1, x, z + 3, rr(.9, 1.3), Y + R2 * .76]); } } }
+    for (const [z, e] of [[HP[0] - 7, -1], [HP[1] - 7, 1]]) for (let k = 0; k < 16; k++) { const x = riverX(z) + rr(-24, 24); new Site(x, z + e * rr(0, 2), 0, rr(.8, 2)).geo(cyl(.12, .2, rr(5, 9), 4), 0, 4, 0, k % 2 ? '#5d9f3c' : '#4f8f35').geo(ico(.7, 1), 0, .4, 0, '#74b04a'); }
+    occ.push([riverX(-6), -6, 60]);
+  }
+}
+
+export function coop(X, x, z, ry) { const { Site, gate } = X;
     const S = new Site(x, z, ry, undefined, 33), Y = '#ecb949', W = '#fbf3e0', B = '#8a5a3c';
     for (const s of [1, -1]) {
       S.box(1, 11, 36, s * 11, 5.5, 0, Y); for (let i = -4; i <= 4; i++) S.box(.35, 11, .4, s * 11.6, 5.5, i * 4.4, '#c78f2c', 0, 0);
@@ -75,15 +85,6 @@ export function place(X) {
     for (const e of [1, -1]) for (const s of [1, -1]) for (let k = 0; k < 4; k++) S.box(.3, 2, .3, s * (12.5 + k * 3.4), 1, e * 25, '#f7ecd4', 0, 0).box(3.4, .25, .2, s * (14.2 + k * 3.4), 1.6, e * 25, '#f7ecd4', 0, 0).box(3.4, .25, .2, s * (14.2 + k * 3.4), .8, e * 25, '#f7ecd4', 0, 0);
     gate(S, 'курятник', 0, 0, 0, [0, 0, 1], 8.6, 11, 19);
   }
-  function grotto() { // каменный холм лежит на реке, вода уходит под него
-    const cs = ['#b09a86', '#a08c7a', '#bba58f']; for (let z = HP[0]; z <= HP[1] - 14; z += 8) { const cx = riverX(z), e = Math.min(z - HP[0], HP[1] - 14 - z), top = ss(-6, 24, e);
-      for (let k = -5; k <= 5; k++) { const x = cx + k * 8.4 + rr(-1, 1), a = 1 - (k / 6.4) ** 2, r = rr(7.6, 9.2), y = r - 1.4 + rr(-.4, .7) + (Math.abs(k) > 3 ? 1.5 : 0); new Site(x, z, 0, y).geo(ico(r, 1), 0, 0, 0, cs[(k + 5 + z) % 3 | 0] || cs[0], [rr(0, 3), rr(0, 3), 0], { flat: 1, moss: 1 }); solidSph(x, y, z, r * .95);
-        if (Math.abs(k) < 5 && top > .15) { const R2 = rr(8, 10), Y = 9 + top * 9 * a; new Site(x, z + 3, 0, Y).geo(ico(R2, 1), 0, 0, 0, '#6f9f48', [0, rr(0, 3), 0], { s: V(1.15, .8, 1.15) }); solidSph(x, Y, z + 3, R2 * .86); if (rnd() < .5) trees.push([rnd() < .6 ? 0 : 1, x, z + 3, rr(.9, 1.3), Y + R2 * .76]); } } }
-    for (const [z, e] of [[HP[0] - 7, -1], [HP[1] - 7, 1]]) for (let k = 0; k < 16; k++) { const x = riverX(z) + rr(-24, 24); new Site(x, z + e * rr(0, 2), 0, rr(.8, 2)).geo(cyl(.12, .2, rr(5, 9), 4), 0, 4, 0, k % 2 ? '#5d9f3c' : '#4f8f35').geo(ico(.7, 1), 0, .4, 0, '#74b04a'); }
-    occ.push([riverX(-6), -6, 60]);
-  }
-}
-
 /* ---------- трасса и живность ---------- */
 export function dolina(X) {
   const { H, scene, puff, snd, splash, camera, rr, animals, say, ring } = X, tasks = [], G2 = scene;
@@ -107,7 +108,7 @@ export function dolina(X) {
   /* стая: сидит на своих местах, при пролёте разлетается, потом возвращается */
   function flock(o) {
     const A = o.homes.map(h => ({ h, p: h.clone(), v: V(), st: 0, t: 0, a: rr(0, 6), k: rr(0, 6) })), Cr = crowd(o.parts, A.length), c = o.homes.reduce((a, b) => a.add(b), V()).divideScalar(A.length); let rad = 0; A.forEach((b, i) => { rad = Math.max(rad, b.h.distanceTo(c)); if (o.cols) Cr.tint(i, o.cols[i % o.cols.length]); }); let quiet = 0, awake = true;
-    tasks.push((dt, t) => { const f = far(c.x, c.z, rad + 300); if (f) { if (awake) Cr.ms.forEach(m => m.visible = false); awake = false; return; } if (!awake) Cr.ms.forEach(m => m.visible = true); awake = true; quiet -= dt; const L = animals().filter(a => !(a.out > 0) && a.p.distanceTo(c) < rad + 60); let scare = 0;
+    tasks.push((dt, t) => { const f = far(c.x, c.z, rad + 230); if (f) { if (awake) Cr.ms.forEach(m => m.visible = false); awake = false; return; } if (!awake) Cr.ms.forEach(m => m.visible = true); awake = true; quiet -= dt; const L = animals().filter(a => !(a.out > 0) && a.p.distanceTo(c) < rad + 60); let scare = 0;
       A.forEach((b, i) => {
         if (b.st === 0) { for (const a of L) { const d = a.p.distanceTo(b.p); if (d < o.R) { b.st = 1; b.t = rand(...o.fly); d0.copy(b.p).sub(a.p).normalize(); b.v.copy(d0).multiplyScalar(rand(5, 10) * (o.sp || 1)).addScaledVector(a.f, a.sp * rand(.15, .45)); b.v.y = Math.abs(b.v.y) * .4 + rand(...o.up); if (++scare < 9) for (let k = 0; k < 2; k++) puff(b.p, o.fe[k % o.fe.length], { v: 5, l: rand(.8, 1.5), s: rand(.35, .7), g: 2.4, gr: 0 }); break; } } }
         else if (b.st === 1) { b.t -= dt; b.v.y -= (o.g || 0) * dt; if (o.lift) { b.v.multiplyScalar(Math.exp(-.35 * dt)); b.v.y += (b.h.y + o.lift - b.p.y) * .5 * dt; const s = Math.sin(b.k) * .9 * dt, vx = b.v.x; b.v.x += b.v.z * s; b.v.z -= vx * s; if (b.v.lengthSq() < 90) b.v.multiplyScalar(1 + dt); } b.p.addScaledVector(b.v, dt); const g = Math.max(H(b.p.x, b.p.z), 0) + .1; if (b.p.y < g) { b.p.y = g; b.v.multiplyScalar(.4); b.v.y = o.g ? rand(1, 4) : 4; } if (b.t <= 0) b.st = 2; }
@@ -147,9 +148,10 @@ export function dolina(X) {
   { const L = []; for (const [k, l, f] of [[0, -9, 30], [0, 8, 44], [0, -3, 60], [0, 14, 74], [28, -12, -6], [28, 10, 14], [28, -4, 30], [6, 9, 12], [23, -10, 8], [23, 8, 22], [23, -2, 40], [14, 12, -30], [14, -8, -44], [18, 9, 20], [18, -10, 40], [1, 12, 26], [1, -14, 44]]) { const q = at(KI[k] + f / DS), x = q.x + q.tz * l, z = q.z - q.tx * l, h = H(x, z); if (h > 2.5 && Math.abs(x - riverX(z)) > 40) L.push({ p: V(x, h, z), s: rr(1.1, 1.5), q: 1, t: 0 }); }
     const Cr = crowd([[mergeGeometries([tint(new THREE.SphereGeometry(3, 12, 8, 0, 7, 0, PI / 2).scale(1, 1.5, 1), '#e9c65e'), tint(cyl(3.1, 3.2, .6, 12).translate(0, .3, 0), '#cf9f38'), box(.2, 1.4, .2, 0, 4.9, 0, '#7a5236')])]], L.length); Cr.ms[0].castShadow = true; const put = (b, i) => { Q.identity(); Cr.ms[0].setMatrixAt(i, B.compose(b.p, Q, s0.set(b.s * (1.7 - .7 * b.q), b.s * Math.max(.12, b.q), b.s * (1.7 - .7 * b.q)))); }; L.forEach(put);
     tasks.push(dt => { let d = 0; L.forEach((b, i) => { if (b.t > 0) { b.t -= dt; if (b.t < 1.4) b.q = Math.min(1, b.q + dt * .8); else b.q = Math.max(.12, b.q - dt * 7); put(b, i); d = 1; return; } if (b.q < 1) { b.q = 1; put(b, i); d = 1; } for (const a of animals()) if (!(a.out > 0) && Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) < 3.6 * b.s && a.p.y < b.p.y + 5.6 * b.s) { b.t = 9; a.en = Math.min(1, a.en + .25); for (let k = 0; k < 26; k++) puff(p0.copy(b.p).setY(b.p.y + 2.5), ['#e9c65e', '#f4dc8a', '#cf9f38'][k % 3], { v: 9, l: rand(.8, 1.6), s: rand(.4, .9), g: 7, dy: 7, gr: 0, dx: a.f.x * 16, dz: a.f.z * 16 }); snd('leaf', a.p, 1); snd('cloth', a.p, .8); break; } }); if (d) Cr.done(); }); }
-  /* бельё поперёк улицы: простыни срывает ветром от крыльев */
-  { const L = [], cl = ['#ffffff', '#f7c0cd', '#bfe3f2', '#fff1b8', '#ffffff', '#cfe9b8', '#e6d3f5']; for (const f of [-58, -37, 37, 59]) for (let i = 0; i < 5; i++) { const p = on('town', -8 + i * 4, f, 0); p.y = H(T.x, T.z) + 13.1; L.push({ h: p, p: p.clone(), v: V(), t: 0, k: i + f }); } const Cr = crowd([[tint(new THREE.PlaneGeometry(3.2, 3.8, 3, 4).translate(0, -1.9, 0), '#ffffff')]], L.length); Cr.ms[0].material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .9 }); L.forEach((b, i) => Cr.tint(i, cl[(i * 3) % 7]));
-    tasks.push((dt, t) => { if (!(Cr.ms[0].visible = !far(T.x, T.z, 330))) return; const A = animals(); L.forEach((b, i) => { let s = 1, px = Math.sin(t * 1.7 + b.k) * .22, ro = 0, ya = T.yaw; if (b.t > 0) { b.t -= dt; b.v.multiplyScalar(Math.exp(-1.1 * dt)); b.v.y -= 3 * dt; b.p.addScaledVector(b.v, dt); const g = H(b.p.x, b.p.z) + .4; if (b.p.y < g) { b.p.y = g; b.v.set(0, 0, 0); } px = t * 3 + b.k; ro = Math.sin(t * 4 + b.k) * .8; ya += t * 1.3; if (b.t < .4) s = b.t / .4; if (b.t <= 0) { b.p.copy(b.h); b.g = 0; } } else { b.g = Math.min(1, (b.g ?? 1) + dt * 2); s = Math.max(.01, b.g); for (const a of A) if (!(a.out > 0) && Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y + 1.9, a.p.z - b.p.z) < 4.2) { b.t = 6; b.v.copy(a.f).multiplyScalar(a.sp * rand(.8, 1.05)); b.v.x += rand(-7, 7); b.v.z += rand(-7, 7); b.v.y += rand(4, 9); snd('cloth', a.p, 1); break; } } Cr.set(i, b.p, ya, s, [], px, ro); }); Cr.done(); }); }
+  /* бельё поперёк улицы: настоящая ткань */
+  const LF = life(X, tasks), wy = H(T.x, T.z) + 13.2; LF.wash([-58, -37, 37, 59].map(f => ({ a: on('town', -11.6, f, wy), b: on('town', 11.6, f, wy) })));
+  /* после грота: рыбацкий указатель на берегу и буйки по дуге поворота */
+  { const q = at(KI[12]), e = at(KI[12] + 14), s = at(KI[11] + 4), x = q.x + s.tx * 46, z = q.z + s.tz * 46; const d = (x - e.x) * -s.tz + (z - e.z) * s.tx; LF.sign(x, z, Math.atan2(s.x - x, s.z - z), 1, 1.7); LF.buoys([2, 5, 8, 11, 14].flatMap(k => { const a = at(KI[11] + k); return [[a.x + a.tz * 15, a.z - a.tx * 15, a.yaw], [a.x - a.tz * 15, a.z + a.tx * 15, a.yaw]]; })); }
   /* водопад в арке */
   { const q = P('arch'), h = H(q.x, q.z), g = new THREE.PlaneGeometry(22, 27, 1, 1), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: uT }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float t;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){float y=u.y*u.y*.6+u.y*.4,a=n(vec2(u.x*26.,y*5.+t*3.4)),b=n(vec2(u.x*60.,y*9.+t*5.2));float w=.5*a+.5*b;float e=smoothstep(0.,.12,u.x+.04*sin(u.y*9.+t*2.))*smoothstep(1.,.88,u.x+.04*sin(u.y*7.+t*1.6));vec3 c=mix(vec3(.45,.78,.92),vec3(1.),smoothstep(.35,.75,w)+smoothstep(.2,0.,u.y)*.6);gl_FragColor=vec4(c,e*(.34+.5*smoothstep(.3,.7,w)));
@@ -173,7 +175,7 @@ export function dolina(X) {
   /* лепестки в саду */
   const o0 = KI[4] + 8, o1 = KI[6] + 2; tasks.push(dt => { for (const a of animals()) { const i = a.rq?.i; if (i > o0 && i < o1 && a.p.y - H(a.p.x, a.p.z) < 22 && Math.random() < dt * 34) for (const s of [1, -1]) { const q = at(i + 2), l = s * rand(7, 13); p0.set(q.x + q.tz * l, q.fl + rand(6, 11), q.z - q.tx * l); puff(p0, ['#f7c0cd', '#ffdbe6', '#ea92ad'][Math.random() * 3 | 0], { v: 4, l: rand(1.4, 2.6), s: rand(.35, .65), g: 1.5, gr: 0, dx: a.f.x * 8, dz: a.f.z * 8 }); } } });
 
-  const slots = [[1, 10, 4], [2.5, -14, 0], [3.4, 12, 6], [5.6, 0, 3], [7.4, 6, 3], [12.3, -8, 2], [14.5, 14, 4], [15, -16, 3], [16.4, 10, 4], [18.4, -12, 0], [19.5, 12, 2], [23.2, -10, 3], [24, 14, 0], [26.3, -8, 2], [28.4, 10, 2], [29.3, -8, 4]].map(([k, l, dy]) => { const a = Math.floor(k), b = KI[(a + 1) % n] + (a === n - 1 ? N : 0), q = at(Math.round(lerp(KI[a], b, k - a))), x = q.x + q.tz * l, z = q.z - q.tx * l; return { x, z, y: Math.max(q.y + dy, H(x, z) + 7) }; });
+  const slots = [[1, 10, 4], [2.5, -14, 0], [3.4, 12, 6], [5.6, 0, 3], [7.4, 6, 3], [12.3, -8, 2], [14.5, 14, 4], [15, -16, 3], [16.4, 10, 4], [18.4, -12, 0], [19.5, 12, 2], [23.2, -10, 3], [24, 14, 0], [26.3, -8, 2], [27.6, 10, 5]].map(([k, l, dy]) => { const a = Math.floor(k), b = KI[(a + 1) % n] + (a === n - 1 ? N : 0), q = at(Math.round(lerp(KI[a], b, k - a))), x = q.x + q.tz * l, z = q.z - q.tx * l; return { x, z, y: Math.max(q.y + dy, H(x, z) + 7) }; });
   /* порыв от мельничных крыльев */
   const gust = p => X.mills.some(m => Math.hypot(p.x - m.g.position.x, p.z - m.g.position.z) < 30 && Math.abs(p.y - m.g.position.y) < 22);
   const gi = (KI[K.g0] + KI[K.g1]) / 2;
