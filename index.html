@@ -13939,7 +13939,7 @@ function onData(m) {
     case 'fly': if (flyBox && flyReady) flyPost({ duet: 'msg', m: m.m }); break;
     case 'arc': if (window.Arcade) Arcade.receive(m.m); break;
     case 'open': if (typeof m.g === 'string' && m.g[0] === 'a' && window.Arcade) { remoteArc(+m.g.slice(1)); break; }
-      if (m.g === 'fly') { if (!flyBox) { flyOpen(true); toast(T.picked(ptName(), tr('От винта, скотина!', 'Clear Prop, Beasts!'))); } break; }
+      if (m.g === 'fly') { if (!flyBox) { flyOpen(true); toast(T.picked(ptName(), tr('Хвост пропеллером!', 'Tails Up!'))); } break; }
       if (Arcade.current()) arcClose();
       if (GAMES[m.g] && gameId !== m.g) { openGame(m.g, true); toast(T.picked(ptName(), GAMES[m.g].title)); } break;
     case 'close': if (Arcade.current() && arcNet) { arcClose(); toast(T.backToLobby(ptName())); } else if (gameId) { closeGame(true); toast(T.backToLobby(ptName())); } break;
@@ -15603,7 +15603,7 @@ function profileSheet(why, after) {
 function botCountdown() {
   const old = $('botCd'); if (old) old.remove();
   let n = 10; const num = h('b', {}, String(n));
-  const bar = h('div', { id: 'botCd', className: 'lobbybar' }, h('span', {}, '🤖 ' + tr('Пока ищем игрока: "От винта, скотина!" через ', 'While we search: "Clear Prop, Beasts!" in '), num, ' ' + tr('сек', 's')),
+  const bar = h('div', { id: 'botCd', className: 'lobbybar' }, h('span', {}, '🤖 ' + tr('Пока ищем игрока: "Хвост пропеллером!" через ', 'While we search: "Tails Up!" in '), num, ' ' + tr('сек', 's')),
     h('button', { className: 'btn g', type: 'button', on: { click: () => { clearInterval(iv); bar.remove(); } } }, tr('Отмена', 'Cancel')));
   document.body.append(bar);
   const iv = setInterval(() => {
@@ -15653,7 +15653,7 @@ Arcade.getFace = () => (FX.face && FX.face.ok && Date.now() - FX.face.ts < 1200)
 Arcade.getVideo = local => local ? $('localV') : $('remoteV');
 
 /* ---------------- updates: tell the user when a newer version is on the site ---------------- */
-const APP_VERSION = '202612291900';
+const APP_VERSION = '202612291945';
 let updShown = false;
 async function checkUpdate() {
   if (updShown || location.protocol === 'file:') return;
@@ -16623,20 +16623,20 @@ renderGamesBtn();
 /* ---------------- new game: 3D animal dogfight, a page of its own (/ot-vinta/) shown over the app, so the call and the player search go on ---------------- */
 document.head.append(h('style', {}, '#bFly{display:block;position:relative;width:100%;height:164px;margin:8px 0 10px;border:0;border-radius:22px;overflow:hidden;padding:0;text-align:left;color:#fff;font:inherit;cursor:pointer;background:#5aa9d6 url(/ot-vinta/cover.webp) center 30%/cover;box-shadow:0 6px 0 rgba(0,0,0,.25)}#bFly:active{transform:translateY(3px)}#bFly::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,30,45,.9))}#bFly>*{position:absolute;z-index:1}#bFly .nw{left:12px;top:12px;background:#ffd60a;color:#1d1340;font-size:12px;font-weight:900;padding:4px 10px;border-radius:10px;letter-spacing:.5px}#bFly .tt{left:14px;right:14px;bottom:14px;font-size:22px;font-weight:900;line-height:1.1}#flyBox{position:fixed;inset:0;z-index:9000;background:#8fc7e6}#flyBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#flyCams{position:absolute;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;z-index:1;pointer-events:none}#flyCams video{width:46px;height:58px;object-fit:cover;border-radius:13px;border:2px solid #fff;background:#1d1340;box-shadow:0 3px 8px rgba(0,0,0,.3)}#flyL{transform:scaleX(-1)}#flyV{border-color:#ffd60a!important}#flyBox.bt #flyCams{right:auto;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 196px);flex-direction:column-reverse}#flyBox.bt #flyCams #flyV{width:74px;height:94px}#flyBox.bt #flyCams #flyL{width:52px;height:66px}@media(max-height:520px){#flyCams{right:auto;left:calc(env(safe-area-inset-left) + 110px)}#flyBox.bt #flyCams{left:50%;top:8px;transform:translateX(-50%);flex-direction:row}#flyBox.bt #flyCams #flyV,#flyBox.bt #flyCams #flyL{width:56px;height:56px}}#flyBox .flyOn{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:2;white-space:nowrap}'));
 let flyBox = null;
-function flyLabels() { const b = $('bFly'); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, tr('От винта, скотина!', 'Clear Prop, Beasts!'))); }
+function flyLabels() { const b = $('bFly'); b.innerHTML = ''; b.append(h('span', { className: 'nw' }, tr('НОВИНКА', 'NEW')), h('span', { className: 'tt' }, tr('Хвост пропеллером!', 'Tails Up!'))); }
 let flySt = '', flyPeer = '', flyReady = false;
 const flyPost = o => { try { flyBox.firstChild.contentWindow.postMessage(o, location.origin); } catch (e) {} };
 function flyOpen(remote) {
   if (flyBox) return;
   if (remote) { if (W.open) closeWatch(true); if (gameId) closeGame(true); if (Arcade.current()) arcClose(); }
-  track('game', { game: tr('От винта, скотина!', 'Clear Prop, Beasts!'), mode: online ? 'together' : 'bot' });
+  track('game', { game: tr('Хвост пропеллером!', 'Tails Up!'), mode: online ? 'together' : 'bot' });
   flySt = flyPeer = ''; flyReady = false;
   flyBox = h('div', { id: 'flyBox' }, h('iframe', { src: '/ot-vinta/' + (LANG === 'ru' ? '' : 'en.html') + '?duet=1&lang=' + (LANG === 'ru' ? 'ru' : 'en') + '&v=' + APP_VERSION, allow: 'autoplay; fullscreen' }), h('div', { id: 'flyCams' }, h('video', { id: 'flyL', muted: true, autoplay: true, playsInline: true }), h('video', { id: 'flyV', muted: true, autoplay: true, playsInline: true })));
   document.body.append(flyBox); setTimeout(() => { try { flyBox.firstChild.focus(); } catch (e) {} }, 300);
   if (remote !== true && online) send({ t: 'open', g: 'fly' });
 }
 const flyCv = () => { try { return flyBox ? flyBox.firstChild.contentWindow.game.grab() : null; } catch (e) { return null; } };
-function flyMoment(d) { const info = { title: tr('От винта, скотина!', 'Clear Prop, Beasts!'), result: d.result, mine: +d.mine || 0, mode: online ? 'duo' : 'solo' }; if (d.kind === 'end' && d.race && d.result === 'draw') { const n = 7 - info.mine; addPoints(info.mine + 5, 'draw'); setTimeout(() => takeMoment(`🏁 ${S.me.name}: ${tr(n + ' место', n === 2 ? '2nd place' : '3rd place')} «${info.title}»`, false), 900); } else if (d.kind === 'end' || d.kind === 'drama') Arcade.onMoment(d.kind, info); if (d.kind === 'end') shotsThisGame = 0; }
+function flyMoment(d) { const info = { title: tr('Хвост пропеллером!', 'Tails Up!'), result: d.result, mine: +d.mine || 0, mode: online ? 'duo' : 'solo' }; if (d.kind === 'end' && d.race && d.result === 'draw') { const n = 7 - info.mine; addPoints(info.mine + 5, 'draw'); setTimeout(() => takeMoment(`🏁 ${S.me.name}: ${tr(n + ' место', n === 2 ? '2nd place' : '3rd place')} «${info.title}»`, false), 900); } else if (d.kind === 'end' || d.kind === 'drama') Arcade.onMoment(d.kind, info); if (d.kind === 'end') shotsThisGame = 0; }
 function flyClose() { if (!flyBox) return; flyBox.remove(); flyBox = null; if (online) send({ t: 'fly', m: { k: 'out', g: 1 } }); }
 function flySync() { // tell the game who is on the line, mirror the partner's video over it
   if (!flyBox) return;
@@ -17555,7 +17555,7 @@ function invFromSlug(s) {
 }
 function invInfo(k) {
   if (k === 'w') return { icon: '🍿', title: tr('Кино вдвоём', 'Movie night'), desc: tr('Смотрим фильм синхронно и видим реакции друг друга', 'Watch in sync and see each other\'s reactions'), bg: 'linear-gradient(135deg,#7b2ff7,#f107a3)' };
-  if (k === 'fly') return { icon: '🐏', title: tr('От винта, скотина!', 'Clear Prop, Beasts!'), desc: tr('Летающие звери: воздушный бой и гонка', 'Flying beasts: air battle and race'), bg: 'linear-gradient(135deg,#5aa9d6,#e8a22c)' };
+  if (k === 'fly') return { icon: '🐏', title: tr('Хвост пропеллером!', 'Tails Up!'), desc: tr('Летающие звери: воздушный бой и гонка', 'Flying beasts: air battle and race'), bg: 'linear-gradient(135deg,#5aa9d6,#e8a22c)' };
   if (/^a\d+$/.test(k)) { const g = Arcade.games.find(x => x.n === +k.slice(1)); return g ? { icon: g.icon, title: g.title, desc: g.desc, bg: g.bg } : null; }
   const G = GAMES[k]; return G ? { icon: G.icon, title: G.title, desc: G.desc, bg: G.bg } : null;
 }
