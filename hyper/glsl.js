@@ -1,3 +1,4 @@
+import { DEEP } from './deep.js';
 // Общие куски шейдеров: шум, кадр трассы, окружение, портал, отражения огней туннеля
 export const NOISE = /* glsl */`
 uniform highp sampler3D uN;
@@ -106,13 +107,13 @@ void main(){vec3 P;mat3 B;vec3 pr;
   vec3 sd=vF*sign(aSU.x);vN=aB.z>.5?sd:(aB.y>0.?vN:-vN);
 #endif
 #ifdef SHD
-  {vec3 L=uSun[uWk[0]>12.5&&uWk[0]<13.5?0:1];float gy=uGY+.06,up=w.y-gy;vHs=up;w.xz-=L.xz/L.y*max(up,0.);w.y=gy+min(distance(w,uCam)*.0006,.16);}
+  {vec3 L=uSun[uWk[0]>12.5&&uWk[0]<14.5?0:1];float gy=uGY+.06,up=w.y-gy;vHs=up;w.xz-=L.xz/L.y*max(up,0.);w.y=gy+min(distance(w,uCam)*.0006,.16);}
 #endif
   vW=w;vPrm=pr;vS=vec4(s,s+uSm,u*A*R,th);vB=aB;
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
 
-export const trackFS = NOISE + TRACK + WORLD + /* glsl */`
+export const trackFS = NOISE + TRACK + WORLD + DEEP + /* glsl */`
 uniform vec4 uFl[4];uniform vec2 uRf[3];
 varying vec3 vW,vN,vF,vX,vY;varying vec3 vPrm;varying vec4 vS;varying vec3 vB;
 uniform vec4 uCars[8];uniform vec3 uCarC[8];uniform float uGlow,uBeat;
@@ -137,6 +138,8 @@ void main(){
   vec3 up=normalize(vN),X=normalize(cross(vF,up));
   vec3 A1=uA1[k],A2=uA2[k];vec3 col;
 #ifndef GLASS
+  if(back&&abs(uWk[k]-14.)<.5){ // изнанка ледяного жёлоба
+    float n=N4(vec3(arc*.35,sa*.12,3.)).x*.6+N4(vec3(arc*1.3,sa*.5,7.)).x*.4;vec3 am=env(k,N,6.)*uAmb[k]+vec3(.03,.075,.11);col=mix(vec3(.02,.15,.21),vec3(.42,.66,.74),smoothstep(.35,.75,n))*(am*1.8+uSunC[k]*(max(dot(N,uSun[k]),0.)*.7+.08));vec3 R=reflect(D,N);col+=env(k,R,3.5)*(.03+.5*pow(1.-max(dot(N,V),0.),5.));col+=A1*.9*smoothstep(.25+fa,.0,abs(a-edge+.6));gl_FragColor=vec4(haze(k,col,D,dist,vS.x),1.);return;}
   if(back){ // изнанка
     float pn=pulse(sa,24.,.5,fs)+pulse(arc,5.,.12,fa);vec3 al=vec3(.045,.05,.06)*(.7+.6*nf);
     float r=.38;col=al*(env(k,N,7.)*uAmb[k]+max(dot(N,uSun[k]),0.)*uSunC[k]*.5)*(1.-.6*clamp(pn,0.,1.));
@@ -157,6 +160,20 @@ void main(){
     float g0=pow(1.-max(dot(N,V),0.),5.);c1+=env(k,reflect(D,N),5.)*g0*.10+gl;
     c1+=A1*pulse(sa,48.,.5,fs)*smoothstep(.3+fa,.1,abs(a-9.9))*2.5;c1=mix(c1,c1*vec3(1.,.92,.8)+A1*0.,0.);
     if(uHn>0&&hd<26.){vec2 cp=vec2(sa*.55,arc*.55);float c2=pow(1.-abs(N4(vec3(cp*.55,2.)).x*2.-1.),14.),c3=pow(1.-abs(N4(vec3(cp*1.5,4.)).x*2.-1.),10.);float cr=max(c2*exp(-hd*.13),c3*exp(-hd*.34));c1*=1.-.92*smoothstep(.12,.5,cr);c1*=1.-.55*exp(-hd*.5);}
+    gl_FragColor=vec4(haze(k,c1,D,dist,vS.x),1.);return;}
+  if(uWk[k]>13.5&&uWk[k]<14.5){ // чистый лёд: видно вглубь, снег по краям
+    vec3 S=uSun[k];vec2 u=vec2(arc,sa);float shd=1.;vec3 gl=vec3(0);vec2 sv=-vec2(dot(S,X),dot(S,vF))/max(dot(S,N),.2);
+    for(int i=0;i<8;i++){vec4 c=uCars[i];if(c.w<.5)continue;float ds=vS.x-c.x,dd=arc-c.y*vPrm.x;if(abs(ds)>26.||abs(dd)>9.)continue;float m=9.;for(int j=0;j<4;j++){float hh=.10+.28*float(j);vec2 q=vec2(dd,ds)-sv*hh;vec2 e=max(abs(q)-vec2(j<2?1.05:.42,j<2?1.95:1.3),0.);m=min(m,length(e));}shd*=smoothstep(-.05,.45+fa+.012*abs(ds),m);
+      vec2 qq=vec2(max(abs(dd)-1.1,0.),max(abs(ds)-2.3,0.));gl+=uCarC[i]*exp(-dot(qq,qq)*.9)*.10;float bk=-2.2-ds;if(bk>0.)gl+=uCarC[i]*smoothstep(0.,4.,bk)*exp(-bk*.15)*exp(-pow(max(abs(dd)-.7,0.)/(.5+bk*.07),2.))*(.6+c.z*2.4)*.20;}
+    float nl=max(dot(N,S),0.),rf0=1.;for(int i=0;i<3;i++){float ra=sa-uRf[i].x;ra-=SW*floor(ra/SW+.5);rf0*=1.-smoothstep(uRf[i].y+6.,uRf[i].y-10.,abs(ra));}
+    vec3 am=env(k,N,7.)*uAmb[k]+vec3(.030,.062,.092);vec3 r=vec3(dot(D,X),dot(D,vF)*.16,max(-dot(D,N),.02)*1.31);
+    vec3 su=uSunC[k]*(.16+.52*nl*mix(.35,1.,shd))*mix(.42,1.,rf0);vec3 c1=deepIce(vec2(arc,sa*.16),r,fs*.16,su,am*1.7);
+    float n1=N4(vec3(arc*1.9,sa*.006,3.)).x,n2=N4(vec3(arc*5.3,sa*.017,8.)).x,n3=N4(vec3(arc*.30,sa*.010,5.)).x;float sc=pow(1.-abs(n1*2.-1.),18.)*.8+pow(1.-abs(n2*2.-1.),14.)*.5;c1+=vec3(.34,.50,.54)*sc*(su*.30+am*.4);
+    // снег: намёты по краям и лёгкая позёмка полосами
+    float e0=N4(vec3(arc*.21,sa*.028,2.)).x,sn=smoothstep(8.1,10.0,a*10.56/edge+(e0-.5)*4.6)*.95;sn=max(sn,smoothstep(.62,.86,n3*.7+n2*.3)*.42);float g0=N4(vec3(arc*.9,sa*.05,1.)).x*.6+N4(vec3(arc*2.9,sa*.16,4.)).x*.4;vec3 sw=(.52+.30*g0)*(vec3(.97,.985,1.)*uSunC[k]*nl*1.05*mix(.35,1.,shd)*mix(.25,1.,rf0)+vec3(.62,.86,1.)*am*1.35);
+    vec3 Nb=normalize(N+X*((n1-.5)*.05+(n2-.5)*.03));vec3 R=reflect(D,Nb);float F=.035+.965*pow(1.-max(dot(Nb,V),0.),5.);vec3 rfl=mix(vec3(.02,.16,.20)*uSunC[k]*.35,env(k,R,1.6+n3*1.5),rf0*.85+.15);
+    vec3 dl=vec3(dot(R,vX),dot(R,vY),dot(R,vF));vec2 p2=surfL(vS.w,.02,vPrm.x).xy;rfl+=lights(k,p2,sa,dl,.16,vPrm)*.8;c1=c1*(1.-F)+rfl*F*.92*mix(.45,1.,shd)+sunSpec(k,Nb,V,.20,vec3(.04))*shd*rf0*.8;
+    c1=mix(c1,sw,sn)+gl*(1.-.4*sn);c1+=A1*smoothstep(.16+fa,.06,abs(a-edge+.51))*.9;
     gl_FragColor=vec4(haze(k,c1,D,dist,vS.x),1.);return;}
 #endif
   // мелкая рябь покрытия
@@ -283,7 +300,7 @@ void main(){vec3 P;mat3 B;vec3 pr;float s=relS(iA.x);
 #endif
   vec3 q=position*iC;vec3 w=c+M*q;vN=M*normalize(normal/iC);vO=q;vL=normal;vF=M[1];
 #ifdef SHD
-  {vec3 L=uSun[uWk[0]>12.5&&uWk[0]<13.5?0:1];float gy=uGY+.06;w.xz-=L.xz/L.y*max(w.y-gy,0.);w.y=gy+min(distance(w,uCam)*.0006,.16);}
+  {vec3 L=uSun[uWk[0]>12.5&&uWk[0]<14.5?0:1];float gy=uGY+.06;w.xz-=L.xz/L.y*max(w.y-gy,0.);w.y=gy+min(distance(w,uCam)*.0006,.16);}
 #endif
 vW=w;vS=s;vSd=iA.w;
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
@@ -414,4 +431,4 @@ void main(){float r=length(vU),a=atan(vU.y,vU.x);vec3 q=vec3(cos(a)*2.,sin(a)*2.
   vec3 c=mix(uA1[0],uA1[1],smoothstep(.9,1.1,r))*(ring*1.4+out1)+vec3(1.)*pow(ring,2.)*.12+uA2[1]*rays;
   float fd=smoothstep(4700.,3000.,uPoS)*smoothstep(1.62,1.3,r);gl_FragColor=vec4(c*fd,0.);}`;
 
-export const roadShadFS = WORLD + /* glsl */`varying vec3 vW;varying vec4 vS;varying float vHs;void main(){vec3 V0=uCam-vW;float dist=length(V0);vec3 D=-V0/dist;int k=vS.x>uPoS?1:0;if(k==1&&!thr(D))discard;if(abs(uWk[k]-13.)>.5||vHs<2.||abs(vS.z)>10.5||vS.x<-uBk0)discard;float a=.70*smoothstep(2.,8.,vHs)*smoothstep(2600.,1700.,dist);gl_FragColor=vec4(vec3(.0035,.0042,.0065)*a,a);}`.replace('uBk0','2500.');
+export const roadShadFS = WORLD + /* glsl */`varying vec3 vW;varying vec4 vS;varying float vHs;void main(){vec3 V0=uCam-vW;float dist=length(V0);vec3 D=-V0/dist;int k=vS.x>uPoS?1:0;if(k==1&&!thr(D))discard;if(uWk[k]<12.5||uWk[k]>14.5||vHs<2.||abs(vS.z)>10.5||vS.x<-uBk0)discard;float a=.70*smoothstep(2.,8.,vHs)*smoothstep(2600.,1700.,dist);gl_FragColor=vec4(vec3(.0035,.0042,.0065)*a,a);}`.replace('uBk0','2500.');

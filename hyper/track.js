@@ -7,6 +7,8 @@ const s5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 
 const run = (x, r = .16) => { if (x <= 0) return 0; if (x >= 1) return 1; const m = 1 / (1 - r); if (x < r) return m * x * x / (2 * r); if (x > 1 - r) return 1 - m * (1 - x) * (1 - x) / (2 * r); return m * (x - r / 2); };
 const win = (x, r = .16) => x <= 0 || x >= 1 ? 0 : ss(0, r, x) * (1 - ss(1 - r, 1, x));
 const TAU = Math.PI * 2;
+// плавные повороты отрезка: размах и число волн
+const SWAY = { esses: [.62, 2], dive: [.46, 2], canyon: [.44, 2], field: [.50, 2], cave: [.30, 1.5], chute: [.60, 2.5], sea: [.34, 1.5] };
 export class Track {
   constructor(rnd) {
     this.rnd = rnd; this.ph = [0, 1, 2, 3].map(() => rnd() * TAU);
@@ -29,7 +31,14 @@ export class Track {
   }
   // мир на поверхности: восемь разных отрезков в случайном порядке. h: подъёмы и спуски [откуда, длина, высота]
   base(a, b, w, sh) {
-    const M = [
+    const M = w.id === 14 ? [
+      { L: 4500, h: [[0, 620, 11], [3800, 620, -11]], q: [['sea', 520, 3400]] },
+      { L: 3300, h: [[0, 650, 60], [2650, 650, -60]], q: [['jump', 650, 2000]] },
+      { L: 5300, h: [[100, 2400, 300], [2550, 2700, -300]], q: [['spir', 100, 2400], ['dive', 2560, 2680]] },
+      { L: 3200, h: [], q: [['canyon', 200, 2800]] },
+      { L: 2500, h: [], q: [['cave', 150, 2200]] },
+      { L: 2700, h: [], q: [['loop', 100, 2500]] },
+      { L: 3900, h: [[0, 1050, 150], [1050, 2600, -150]], q: [['chute', 1000, 2600]] }] : [
       { L: 3600, h: [[0, 800, 70], [2800, 800, -70]], q: [['esses', 700, 2200]] },
       { L: 3300, h: [[0, 650, 60], [2650, 650, -60]], q: [['jump', 650, 2000]] },
       { L: 5300, h: [[100, 2400, 300], [2550, 2700, -300]], q: [['spir', 100, 2400], ['dive', 2560, 2680]] },
@@ -38,7 +47,7 @@ export class Track {
       { L: 2700, h: [], q: [['loop', 100, 2500]] },
       { L: 2300, h: [], q: [['run', 50, 2200]] },
       { L: 2900, h: [[0, 600, 40], [2300, 600, -40]], q: [['tube', 300, 2300]] }];
-    const pick = self.__DBG?.mod, r = this.rnd; let o; for (let t = 0; t < 40; t++) { o = sh(M.slice()); if (!['run', 'tube', 'hang'].includes(o[0].q[0][0])) break; } if (pick !== undefined) o = [M[pick], ...o.filter(m => m !== M[pick])];
+    const pick = self.__DBG?.mod, r = this.rnd; let o; for (let t = 0; t < 40; t++) { o = sh(M.slice()); if (!['run', 'tube', 'hang', 'cave'].includes(o[0].q[0][0])) break; } if (pick !== undefined) o = [M[pick], ...o.filter(m => m !== M[pick])];
     const sum = o.reduce((x, m) => x + m.L, 0), gap = Math.max(40, (b - a - 1600 - sum) / (o.length + 1)); let s = a + 950;
     for (const m of o) { for (const [f, l, dh] of m.h) this.hk.push({ a: s + f, b: s + f + l, dh, mb: s + m.L }); for (const [k, f, l] of m.q) { const q = { k, a: s + f, b: s + f + l, l, d: r() < .5 ? -1 : 1, fz: 1 }; if (k === 'loop' || k === 'spir') q.stunt = 1; if (k === 'jump') { q.g0 = q.a + l * .26; q.g1 = q.a + l * .74; } this.bl.push(q); } s += m.L + gap; }
   }
@@ -58,14 +67,16 @@ export class Track {
   // полёт над разрывом: доля пути и высота над осевой
   air(s) { for (const q of this.bl) if (q.k === 'jump' && s > q.g0 && s < q.g1) { const u = (s - q.g0) / (q.g1 - q.g0); return { u, h: 7 * 4 * u * (1 - u), q }; } return null; }
   tubeAt(s) { let t = 0; for (const q of this.bl) if (q.k === 'tube' && s > q.a - 10 && s < q.b + 10) t = Math.max(t, ss(q.a, q.a + 240, s) * (1 - ss(q.b - 240, q.b, s))); return t; }
+  // бобслейный жёлоб: борта поднимаются
+  chuteAt(s) { let t = 0; for (const q of this.bl) if (q.k === 'chute' && s > q.a - 10 && s < q.b + 10) t = Math.max(t, ss(q.a, q.a + 260, s) * (1 - ss(q.b - 300, q.b, s))); return t; }
   // 2 там, где дороги нет
   // насколько стены каньона, льда и рифов расступились: на трюках и у порталов совсем, на прыжках наполовину
   wide(s) { let w = 0; for (const [a, b] of this.sec) if (s >= a && s < b) w = Math.max(a ? 1 - ss(60, 460, s - a) : 0, 1 - ss(60, 420, b - s)); for (const q of this.bl) if (q.stunt) w = Math.max(w, ss(q.a - 420, q.a - 70, s) * (1 - ss(q.b + 70, q.b + 420, s))); else if (q.k === 'jump') w = Math.max(w, .34 * ss(q.a - 100, q.a + 400, s) * (1 - ss(q.b - 400, q.b + 100, s))); return w; }
   // 1 жёлоб, меньше: дорога распрямляется в плоскую полосу (мир на поверхности)
-  flat(s) { let f = 0; for (const [a, b, w] of this.sec) if (w && s >= a - 500 && s < b) f = Math.max(f, ss(a - 200, a + 300, s) * (1 - ss(b - 420, b - 60, s))); if (!f) return 1; for (const q of this.bl) if (q.k === 'loop' || q.k === 'tube' || (q.stunt && !q.fz)) f = Math.min(f, 1 - ss(q.a - 260, q.a - 20, s) * (1 - ss(q.b + 20, q.b + 260, s))); return 1 - (.94 - .16 * ss(4, 25, this.h(s))) * f; }
+  flat(s) { let f = 0; for (const [a, b, w] of this.sec) if (w && s >= a - 500 && s < b) f = Math.max(f, ss(a - 200, a + 300, s) * (1 - ss(b - 420, b - 60, s))); if (!f) return 1; for (const q of this.bl) if (q.k === 'loop' || q.k === 'tube' || q.k === 'chute' || (q.stunt && !q.fz)) f = Math.min(f, 1 - ss(q.a - 260, q.a - 20, s) * (1 - ss(q.b + 20, q.b + 260, s))); return 1 - (.94 - .16 * ss(4, 25, this.h(s))) * f; }
   code(s) { for (const q of this.bl) if (q.k === 'jump' && s >= q.g0 && s <= q.g1) return 2; return 0; }
   ang(s) {
-    const p = this.ph; let e = ss(150, 1600, s); let calm = 1; for (const q of this.bl) if (q.k === 'show' || q.k === 'hang' || q.k === 'gate' || q.k === 'run') e *= 1 - .9 * ss(q.a - 500, q.a + 350, s) * (1 - ss(q.b - 350, q.b + 500, s)); else if (q.stunt || q.k === 'jump') calm = Math.min(calm, 1 - .75 * win((s - q.a + 200) / (q.l + 400), .1));
+    const p = this.ph; let e = ss(150, 1600, s); let calm = 1; for (const q of this.bl) if (q.k === 'show' || q.k === 'hang' || q.k === 'gate' || q.k === 'run' || q.k === 'canyon' || q.k === 'cave' || q.k === 'sea' || q.k === 'chute') e *= 1 - .9 * ss(q.a - 500, q.a + 350, s) * (1 - ss(q.b - 350, q.b + 500, s)); else if (q.stunt || q.k === 'jump') calm = Math.min(calm, 1 - .75 * win((s - q.a + 200) / (q.l + 400), .1));
     let yaw = e * (.46 * Math.sin(s / 1350 + p[0]) + .19 * Math.sin(s / 430 + p[1]) * calm);
     let pit = e * (.17 * Math.sin(s / 1150 + p[2]) + .10 * Math.sin(s / 400 + p[3])) * calm + .02, roll = 0, dr = 0;
     let dy = e * (.46 / 1350 * Math.cos(s / 1350 + p[0]) + .19 / 430 * Math.cos(s / 430 + p[1]) * calm);
@@ -73,7 +84,7 @@ export class Track {
       if (s < v.a) continue; const x = (s - v.a) / v.l;
       if (v.k === 'show') { if (x < 1) pit += v.pit * win(x, .2); }
       else if (v.k === 'jump') { if (x < 1) pit += .17 * Math.sin(TAU * x) * ss(0, .12, x) * (1 - ss(.88, 1, x)); }
-      else if (v.k === 'esses' || v.k === 'dive') { if (x < 1) { const A = v.k === 'esses' ? .62 : .46, n = TAU * 2, F = z => win(z, .14) * Math.sin(n * z); yaw += v.d * A * F(x); dy += v.d * A * (F(x + .002) - F(x - .002)) / .004 / v.l; } }
+      else if (SWAY[v.k]) { if (x < 1) { const [A, m] = SWAY[v.k], n = TAU * m, F = z => win(z, .14) * Math.sin(n * z); yaw += v.d * A * F(x); dy += v.d * A * (F(x + .002) - F(x - .002)) / .004 / v.l; } }
       else if (v.k === 'spir') { yaw += v.d * TAU * run(x); if (x < 1) dy += v.d * TAU * (run(x + .001) - run(x - .001)) / .002 / v.l; }
       else if (v.k === 'loop') { pit += TAU * run(x, .3); if (x < 1) dr += v.d * .11 * Math.sin(Math.PI * x) ** 2; }
       else if (v.k === 'helix') { yaw += v.d * TAU * 2 * run(x); if (x < 1) { dy += v.d * TAU * 2 * (run(x + .001) - run(x - .001)) / .002 / v.l; pit += .15 * win(x, .12); } }
@@ -94,7 +105,7 @@ export class Track {
       if (Q[j * 4] * this.q.x + Q[j * 4 + 1] * this.q.y + Q[j * 4 + 2] * this.q.z + Q[j * 4 + 3] * this.q.w < 0) sg = -1;
       Q[i * 4] = this.q.x * sg; Q[i * 4 + 1] = this.q.y * sg; Q[i * 4 + 2] = this.q.z * sg; Q[i * 4 + 3] = this.q.w * sg;
       this.P[i * 3] = this.p.x; this.P[i * 3 + 1] = this.p.y; this.P[i * 3 + 2] = this.p.z;
-      const t = this.tubeAt(s), k = i * KN; this.K[k] = 16 - 4.5 * t; this.K[k + 1] = .66 + (Math.PI - .66) * t; this.K[k + 2] = t; this.K[k + 3] = this.flat(s); this.K[k + 4] = this.code(s);
+      const t = this.tubeAt(s), c = this.chuteAt(s), k = i * KN; this.K[k] = 16 - 4.5 * t; this.K[k + 1] = .66 + (Math.PI - .66) * t + .62 * c; this.K[k + 2] = t; this.K[k + 3] = this.flat(s); this.K[k + 4] = this.code(s);
       this.n++;
     }
   }

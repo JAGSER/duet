@@ -9,6 +9,7 @@ SHOW.push({ id: 12, off: 1, name: 'Удар', sub: 'небо падает на �
 SHOW.push({ id: 15, off: 1, name: 'Комета', sub: 'сквозь ледяное ядро', sun: d(34, 27), sunC: [2.3, 2.9, 2.9], a1: [.08, 1.35, .80], a2: [.45, .95, 1.4], fog: [.004, .022, .018, .00005], amb: 2.2, exp: 1.06, star: .9, flare: .4, cols: ['#06382c', '#7dffc6'],
   ev: { at: 1000, t: 5, dir: d(0, 3), c: [.5, 3., 1.7], dk: 0, sky: 0, l: 5600, hit: 1, nuc: 7.6, end: 9.4, hc: [.25, 2.6, 1.35], sunC: [2.3, 2.9, 2.9] } });
 SHOW.push({ id: 13, name: 'Лунная база', sub: 'великий старт', sun: d(58, 25), sunC: [3.75, 3.62, 3.40], a1: [1.15, 1.12, 1.05], a2: [1.4, .72, .22], fog: [.0, .0, .0, .000001], amb: 1.0, exp: 1.0, star: .75, flare: .55, up: 1, flat: 1, land: 1, far: 1, len: 27000, cols: ['#3b3d42', '#e8e6df'] });
+SHOW.push({ id: 14, name: 'Ледяной спутник', sub: 'океан и ледяные горы', sun: d(-66, 27), sunC: [3.0, 3.12, 3.30], a1: [.22, 1.20, 1.42], a2: [.75, 1.05, 1.25], fog: [.030, .055, .080, .000020], amb: 1.15, exp: 1.0, star: .8, flare: .5, up: 1, flat: 1, land: 1, far: 1, len: 28200, cols: ['#123f52', '#c9f2ff'] });
 export const SKY3 = {};
 SKY3[11] = /* glsl */`
 // огонь: от тёмно-красного через рыжий к белому
@@ -90,4 +91,25 @@ vec3 sky(vec3 d){vec3 S=uSd;vec3 c=galaxy(d,normalize(vec3(.35,.80,.50)),vec3(1.
   // холмы на горизонте и грунт под ними
   float az=atan(d.x,-d.z);vec3 ap=vec3(sin(az),cos(az),0.);for(int i=0;i<3;i++){float fi=float(i);float hh=(.012+.050*pow(fbm(ap*(3.2+fi*2.4)+fi*9.,5),1.7))*(1.25-.33*fi)-.003;float e=smoothstep(.0008,-.0008,d.y-hh);if(e>0.){float h2=(.012+.050*pow(fbm(vec3(sin(az+.012),cos(az+.012),0.)*(3.2+fi*2.4)+fi*9.,5),1.7))*(1.25-.33*fi)-.003;float sl=clamp((h2-hh)*85.,-1.,1.);vec3 p=vec3(ap.xy*(26.+fi*9.),d.y*170.);float n=fbm(p+fi*3.,6),g=fbm(p+vec3(.35,.0,.2)+fi*3.,5)-n;float li=clamp(.42-sl*sign(sin(az-1.0))*.5+g*2.4,0.03,1.);c=mix(c,vec3(1.,.985,.955)*(.10+.30*n)*li*1.55*(.75+.18*(2.-fi)),e);vis*=1.-e;}}
   if(d.y<.0){vec2 g=d.xz/(-d.y+.004)*.12;float n=fbm(vec3(g,1.),6);vec3 gc=vec3(1.,.985,.955)*(.15+.20*n);c=mix(c,gc,smoothstep(0.,-.006,d.y));vis=0.;}
+  return c;}`;
+
+// газовый гигант с кольцами (карта настоящего Юпитера), ледяные обрывы на горизонте
+SKY3[14] = /* glsl */`
+uniform sampler2D uEa;
+float rgD(float q){float n=N4(vec3(q*9.,3.,1.)).x*.45+N4(vec3(q*31.,7.,2.)).x*.33+N4(vec3(q*97.,1.,5.)).x*.22;float g=smoothstep(1.30,1.36,q)*smoothstep(2.36,2.30,q);g*=1.-.93*smoothstep(.030,.018,abs(q-1.98));g*=1.-.6*smoothstep(.012,.006,abs(q-2.21));return g*mix(.35,1.,smoothstep(1.36,1.62,q))*(.30+1.05*n);}
+vec3 sky(vec3 d){vec3 S=uSd;vec3 c=galaxy(d,normalize(vec3(-.62,.55,.56)),vec3(1.,.90,.82),vec3(.26,.42,.80),13.)*.16;
+  // планета и кольца без перспективы, как в длиннофокусный объектив: оси x вправо, y вверх, z к зрителю
+  vec3 C=dirv(13.,24.),rg=normalize(cross(C,vec3(0.,1.,0.))),ug=cross(rg,C);float b=dot(d,C);vec3 L=normalize(vec3(-.66,.36,.66));const float R0=.40,op=.27,rl=.34;vec3 Nr=vec3(-sin(rl)*cos(op),cos(rl)*cos(op),-sin(op));
+  if(b>.2){vec2 q=vec2(dot(d,rg),dot(d,ug))/b/R0;float q2=dot(q,q),px=.0022/R0;float z=sqrt(max(1.-q2,0.));vec3 n=vec3(q,z);
+    if(q2<1.){vec3 e1=normalize(cross(Nr,vec3(0.,0.,1.))),e2=cross(e1,Nr);float la=asin(clamp(dot(n,Nr),-1.,1.)),lo=atan(dot(n,-e1),dot(n,-e2));if(abs(lo)>1.5708)lo=lo>0.?lo-3.14159:lo+3.14159;vec2 uv=vec2(clamp(.5+lo/3.14159*.98-.10,0.003,.997),.5+la/3.14159);
+      vec3 w=fbm3(vec3(lo*7.,la*24.,1.),5)-.5;uv+=vec2(w.x*.008,w.y*.0030);vec3 t0=texture2D(uEa,uv).rgb;float fi=ridge(vec3(lo*17.,la*95.,2.)+w*5.,4);t0*=.90+.24*(fi-.42);t0=pow(t0,vec3(1.75));
+      float nl=dot(n,L),dy=smoothstep(-.12,.32,nl),tt=-dot(n,Nr)/dot(L,Nr),sh=0.;if(tt>0.)sh=rgD(length(n+L*tt));
+      vec3 pc=t0*vec3(1.55,1.64,1.70)*max(nl,0.)*(1.-.60*clamp(sh*1.3,0.,1.))+t0*.006;float fr=pow(1.-z,2.6);pc=mix(pc,vec3(.34,.68,.82)*dy*.95,clamp(fr*.80,0.,1.));c=mix(pc,c,smoothstep(1.-px*2.,1.,sqrt(q2)));vis=0.;}
+    else{float ed=(sqrt(q2)-1.)*R0,dy=smoothstep(-.35,.6,dot(normalize(q),normalize(L.xy)));c+=vec3(.16,.42,.55)*exp(-ed*120.)*.62*dy+vec3(.04,.10,.15)*exp(-ed*14.)*.16*dy;vis*=1.-exp(-ed*40.);}
+    float zr=-(Nr.x*q.x+Nr.y*q.y)/Nr.z;vec3 p=vec3(q,zr);float rr=length(p),a=rgD(rr);if(a>0.&&(q2>1.||zr>0.)){float ps=dot(p,L),dd=length(p-L*ps),s0=ps<0.?smoothstep(.96,1.04,dd):1.,nn=N4(vec3(rr*24.,9.,4.)).x;vec3 rc=mix(vec3(.42,.43,.43),vec3(.60,.51,.41),nn)*(.05+.95*s0);float al=clamp(a*1.02,0.,.95);c=mix(c,rc*(.35+.75*a),al);vis*=1.-al;}}
+  c+=sunDisc(d,S,vec3(.95,.98,1.),.0135,.45);
+  // дальние горы: острые гребни в снегу
+  float az=atan(d.x,-d.z);for(int i=0;i<3;i++){float fi=float(i);float f=6.+fi*5.;vec3 ap=vec3(sin(az)*f,cos(az)*f,fi*7.);float pl=ridge(ap,6);float hh=.002+.150*pow(max(pl-.18,0.),1.5)*(1.15-.30*fi)*(.12+smoothstep(.34,.66,fbm(ap*.42+3.,3)));float e=smoothstep(.0008,-.0008,d.y-hh);
+    if(e>0.){vec3 p=vec3(ap.xy*3.2,d.y*46.+fi*3.);float r0=ridge(p,6),r1=ridge(p+vec3(cos(az)*.16,-sin(az)*.16,.05),6);float li=clamp(.42+(r0-r1)*3.4*sign(sin(az+1.15)),.0,1.);vec3 wc=mix(vec3(.07,.19,.27),vec3(.70,.80,.87),li)*(.72+.4*r0);c=mix(c,wc*(.62+.10*(2.-fi)),e);vis*=1.-e;}}
+  if(d.y<0.){vec2 g=d.xz/(-d.y+.004)*.12;float n=fbm(vec3(g,1.),6);c=mix(c,vec3(.52,.60,.68)*(.75+.5*n),smoothstep(0.,-.006,d.y));vis=0.;}
   return c;}`;
