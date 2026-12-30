@@ -3,7 +3,7 @@ import { NOISE, TRACK, WORLD } from './glsl.js';
 const CARX = /* glsl */`
 attribute vec4 iK,iL; // s,theta,высота,рыскание | крен,тангаж,ускорение,цвет
 vec3 cP;mat3 cB,cM,cT;vec3 cPr;
-void carFrame(){frameAt(iK.x,cP,cB,cPr);float c=cos(iK.y),s=sin(iK.y);mat3 L=mat3(c,s,0.,-s,c,0.,0.,0.,1.);cT=cB*L;
+void carFrame(){frameAt(iK.x,cP,cB,cPr);float c=cos(iK.y*gKf),s=sin(iK.y*gKf);mat3 L=mat3(c,s,0.,-s,c,0.,0.,0.,1.);cT=cB*L;
   float a=iK.w,b=iL.y,g=iL.x;mat3 Y=mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a)),X=mat3(1.,0.,0.,0.,cos(b),sin(b),0.,-sin(b),cos(b)),Z=mat3(cos(g),sin(g),0.,-sin(g),cos(g),0.,0.,0.,1.);
   cM=cT*Y*X*Z;cP+=cB*surfL(iK.y,iK.z,cPr.x);}
 `;

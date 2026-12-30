@@ -1,5 +1,7 @@
 // Рендер: небо, трасса, предметы, машины, постобработка
 import * as THREE from 'three';
+import * as MN from './moon.js';
+import { landFS } from './glsl4.js';
 import * as G from './glsl.js';
 import * as H from './glsl2.js';
 import { WORLDS, BYID, bakeVS, bakeFS } from './worlds.js';
@@ -24,15 +26,16 @@ export class Gfx {
     this.samples = o.samples ?? (this.mob || this.low ? 0 : 4); this.cube = o.cube || (o.lite ? 768 : this.mob || this.low ? 1024 : 1536); this.ns = this.mob || this.low ? 10 : 16;
     this.cam = new THREE.PerspectiveCamera(70, 1, .3, 14000); this.camera2D = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.noise = this.mkNoise();
-    const mkCube = () => { const t = new THREE.WebGLCubeRenderTarget(this.cube, { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false }); t.texture.colorSpace = THREE.NoColorSpace; return t; };
+    const mkCube = this.mkCube = (z = this.cube) => { const t = new THREE.WebGLCubeRenderTarget(z, { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false }); t.texture.colorSpace = THREE.NoColorSpace; return t; };
     this.cubes = [mkCube(), mkCube()]; this.cur = 0; this.cw = [WORLDS[0], WORLDS[1]];
     const u = v => ({ value: v });
     this.U = {
-      uN: u(this.noise), uFr: u(null), uFs0: u(0), uBk: u(140), uSm: u(0), uEnv0: u(this.cubes[0].texture), uEnv1: u(this.cubes[1].texture),
+      uN: u(this.noise), uFr: u(null), uFs0: u(0), uBk: u(140), uSm: u(0), uEnv0: u(this.cubes[0].texture), uEnv1: u(this.cubes[1].texture), uEnvX: u(this.cubes[1].texture), uEv: u(new THREE.Vector4(0, 0, -1, 0)), uEvC: u(new V3()), uEvD: u(0), uEx: u(-99), uH: u(Array.from({ length: 8 }, () => new THREE.Vector4())), uHx: u(new Float32Array(8).fill(99)), uHc: u(new V3(3, .55, .06)), uHn: u(0), uGY: u(-260), uGO: u(new THREE.Vector2()), uFl: u(Array.from({ length: 4 }, () => new THREE.Vector4(0, 1e4, 0, 0))), uSoil: u(null), uBgF: u(0), uRf: u(Array.from({ length: 3 }, () => new THREE.Vector2(0, -99))),
       uSun: u([new V3(), new V3()]), uSunC: u([new V3(), new V3()]), uA1: u([new V3(), new V3()]), uA2: u([new V3(), new V3()]), uFog: u([new THREE.Vector4(), new THREE.Vector4()]), uAmb: u([1, 1]), uWk: u([0, 1]),
       uCam: u(new V3()), uPoC: u(new V3()), uPoN: u(new V3(0, 0, -1)), uPoR: u(36), uPoS: u(1e9), uShS: u(0), uT: u(0), uTm: u(0), uAsp: u(1),
       uCars: u(Array.from({ length: 8 }, () => new THREE.Vector4())), uCarC: u(Array.from({ length: 8 }, () => new V3())), uGl: u(Array.from({ length: 8 }, () => new V3())), uAc: u(Array.from({ length: 8 }, () => new V3())),
     };
+    { const t = new THREE.DataTexture(new Uint8Array([20, 45, 110, 255]), 1, 1); t.needsUpdate = true; this.uEa = { value: t }; const e = new THREE.TextureLoader().load('earth.jpg', () => { this.uEa.value = e; this.eOk = 1; }, undefined, () => { this.eOk = 1; }); e.colorSpace = THREE.NoColorSpace; e.anisotropy = 4; }
     this.A = new THREE.Scene(); this.B = new THREE.Scene(); this.bakeM = {}; this.build(); this.post(); this.scale = 1; this.fl = 0;
   }
   mkNoise() {
@@ -58,14 +61,14 @@ export class Gfx {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aC', new THREE.BufferAttribute(c, 4)); this.uPx = { value: 1 };
       const s = new THREE.Points(g, this.mat(G.starVS, G.starFS, { tr: true, u: { uPx: this.uPx } })); s.frustumCulled = false; s.renderOrder = -9; A.add(s); }
     // трасса
-    const rows = []; for (let s = -2540; s < -61; s += 16) rows.push(s); const nb = rows.length; for (let s = -60; s < 2450;) { rows.push(s); s += s < 60 ? 3 : Math.min(16, 3 + (s - 60) * .02); } rows.push(2450);
+    const rows = []; for (let s = -2540; s < -61; s += 16) rows.push(s); const nb = rows.length; for (let s = -60; s < 2450;) { rows.push(s); s += s < 60 ? 3 : Math.min(16, 3 + (s - 60) * .02); } for (let s = 2450; s < 5100; s += 44) rows.push(s);
     const strip = (cols, f) => { const su = [], b = [], ix = [], n = cols.length; rows.forEach((s, i) => { cols.forEach(c => { su.push(s, c[0]); b.push(c[1], c[2], c[3]); }); if (i) f(ix, (i - 1) * n, i * n); }); const g = new THREE.BufferGeometry(); g.setAttribute('aSU', new THREE.Float32BufferAttribute(su, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 3)); g.setIndex(ix); return g; };
     const nc = 48, cols = Array.from({ length: nc + 1 }, (_, i) => [i / nc * 2 - 1, 0, 0, 1]);
     const tg = strip(cols, (ix, a, b) => { for (let j = 0; j < nc; j++) ix.push(a + j, a + j + 1, b + j, b + j, a + j + 1, b + j + 1); });
-    this.add(A, tg, this.mat(G.surfVS, G.trackFS, { side: DBL }), 0); this.long = [[tg, nb * nc * 6]];
-    this.add(A, tg, this.mat(G.surfVS, G.trackFS, { side: DBL, d: { GLASS: 1 }, tr: true }), 5);
+    this.add(A, tg, this.mat(G.surfVS, G.trackFS, { side: DBL, d: { FARR: 1 } }), 0); this.long = [[tg, nb * nc * 6]];
+    this.add(A, tg, this.mat(G.surfVS, G.trackFS, { side: DBL, d: { GLASS: 1, FARR: 1 }, tr: true }), 5);
     const rc = []; for (const u of [-1, 1]) rc.push([u, 0, 0, 0], [u, 0, .5, 0], [u, 0, .5, 1], [u, .6, .5, 1], [u, .6, .5, 0], [u, .6, -.7, 0], [u, .6, -.7, -1], [u, 0, -.7, -1]);
-    const rg = strip(rc, (ix, a, b) => { for (let j = 0; j < 16; j += 2) ix.push(a + j, a + j + 1, b + j, b + j, a + j + 1, b + j + 1); }); this.long.push([rg, nb * 48]); this.add(A, rg, this.mat(G.surfVS, G.railFS, { side: DBL, d: { RAIL: 1 } }));
+    const rg = strip(rc, (ix, a, b) => { for (let j = 0; j < 16; j += 2) ix.push(a + j, a + j + 1, b + j, b + j, a + j + 1, b + j + 1); }); this.long.push([rg, nb * 48]); this.add(A, rg, this.mat(G.surfVS, G.railFS, { side: DBL, d: { RAIL: 1, FARR: 1 } }));
     // рёбра
     { const su = [], b = [], ix = []; const fs = [[-.6, 1, .6, 1, 0], [.6, 1, .6, -1, 1], [.6, -1, -.6, -1, 0], [-.6, -1, -.6, 1, 1]]; const n = 56; for (const [s0, h0, s1, h1, sd] of fs) { const o = su.length / 2; for (let i = 0; i <= n; i++) { const w = i / n * 2 - 1; su.push(s0, w, s1, w); b.push(0, h0, sd, 0, h1, sd); if (i) { const q = o + i * 2; ix.push(q - 2, q - 1, q, q, q - 1, q + 1); } } }
       const g = new THREE.BufferGeometry(); g.setAttribute('aSU', new THREE.Float32BufferAttribute(su, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 3)); g.setIndex(ix);
@@ -75,13 +78,26 @@ export class Gfx {
     const pool = (name, geo, cap, fs, d) => { const g = this.inst(geo, at, cap); const m = this.add(A, g, this.mat(G.propVS, fs, { d })); this.pools[name] = { g, m, cap, i: 0, top: 0, abs: new Float64Array(cap).fill(-1e9) }; };
     const q = this.mob ? .7 : 1;
     [1, 2, 3].forEach(k => pool('rock' + k, rockGeo(k * 7.3, this.mob ? 5 : 8), 110, G.rockFS)); pool('ice', rockGeo(3.1, 3), 640, G.rockFS);
+    // тени не складываются: каждая точка грунта темнеет один раз
+    const once = this.once = m => { m.stencilWrite = true; m.stencilRef = 0; m.stencilFunc = THREE.EqualStencilFunc; m.stencilZPass = THREE.IncrementStencilOp; return m; };
     // новые формы: видны и собираются только в своих мирах
-    const pw = (w, name, geo, cap, vs, fs, o = {}) => { const g = this.inst(geo, at, cap); const m = this.add(A, g, this.mat(vs, fs, { side: DBL, d: o.up === 0 ? {} : { UPR: 1, ...(o.tilt ? { TILT: 1 } : {}) }, tr: o.tr, dw: o.dw }), o.tr ? (o.ord || 4) : 0); m.visible = false; this.own.push([w, m]); this.pools[name] = { g, m, cap, i: 0, top: 0, rev: o.rev, abs: new Float64Array(cap).fill(-1e9) }; };
+    const pw = (w, name, geo, cap, vs, fs, o = {}) => { const g = this.inst(geo, at, cap); const m = this.add(A, g, this.mat(vs, fs, { side: DBL, d: o.fly ? { FLY: 1 } : o.up === 0 ? { ...o.dd } : { UPR: 1, ...(o.tilt ? { TILT: 1 } : {}), ...o.dd }, tr: o.tr, dw: o.dw, u: o.u }), o.tr ? (o.ord || 4) : 0); m.visible = false; this.own.push([w, m]); if (o.sh) { const q = this.add(A, g, once(this.mat(vs, MN.shadFS, { side: DBL, d: { UPR: 1, FARP: 1, SHD: 1, ...o.dd }, tr: true })), 1); q.visible = false; this.own.push([w, q]); } this.pools[name] = { g, m, cap, i: 0, top: 0, rev: o.rev, abs: new Float64Array(cap).fill(-1e9) }; };
     const X = Q.propX(''), up0 = { up: 0 };
     pw([2], 'tA', S.towerA(), 420, X, Q.towerFS); pw([2], 'tB', S.towerB(), 170, X, Q.towerFS); pw([2], 'tC', S.towerC(), 220, X, Q.towerFS);
     pw([10], 'hull1', S.hullGeo(5), 8, X, Q.hullFS, up0); pw([10], 'hull2', S.hullGeo(41), 8, X, Q.hullFS, up0); pw([10], 'ship1', S.shipGeo(3), 34, X, Q.hullFS, up0); pw([10], 'ship2', S.shipGeo(77), 34, X, Q.hullFS, up0);
-    pw([8, 9], 'glow', new THREE.PlaneGeometry(2, 2), this.mob ? 640 : 900, Q.glowVS, Q.glowFS, { tr: 1, ord: 5 });
-    { const m = this.add(A, quad, this.mat(G.skyVS, Q.fxFS, { tr: true, dt: false, dw: false, u: { uIVP: this.uIVP } }), 7); m.visible = false; this.own.push([[8], m]); }
+    pw([8, 9, 11, 15], 'glow', new THREE.PlaneGeometry(2, 2), this.mob ? 640 : 900, Q.glowVS, Q.glowFS, { tr: 1, ord: 5 });
+    { const m = this.add(A, quad, this.mat(G.skyVS, Q.fxFS, { tr: true, dt: false, dw: false, u: { uIVP: this.uIVP } }), 7); m.visible = false; this.own.push([[8, 11], m]); }
+    // летящие обломки событий: корпус и огненный хвост
+    pw([11, 12, 15], 'fly', rockGeo(5.7, this.mob ? 5 : 7, 1), 220, G.propVS, G.rockFS, { fly: 1 }); pw([11, 12, 15], 'ftr', new THREE.PlaneGeometry(2, 1, 1, 10), 90, Q.ftrVS, Q.ftrFS, { tr: 1, ord: 5, up: 0 }); pw([12, 15], 'boom', new THREE.PlaneGeometry(2, 2), 24, Q.boomVS, Q.boomFS, { tr: 1, ord: 5, up: 0 });
+    pw([12, 15], 'slab', S.slabGeo(5), 110, Q.propX('').replace('varying float vH;', 'varying float vH,vT0,iX;').replace('vS=s;vSd=iA.w;', 'vS=s;vSd=iA.w;vT0=iF;iX=iC.x;'), Q.slabFS, { fly: 1 });
+    { const c = this.mob ? 60 : 110; pw([12], 'mesa1', S.mesaGeo(3), c, X, Q.mesaFS); pw([12], 'mesa2', S.mesaGeo(11), c, X, Q.mesaFS); pw([12], 'spire', S.mesaGeo(7, 1), c, X, Q.mesaFS); }
+    for (const id of [12]) { const m = this.add(A, quad, this.mat(G.skyVS, landFS, { tr: true, dw: false, d: { WLD: id }, u: { uIVP: this.uIVP } }), .5); m.visible = false; this.own.push([[id], m]); }
+    // ядро кометы: 14 глыб радиусом с гору, у каждой свой путь в сторону от дороги
+    { const N = this.nu = { p: { value: new V3() }, m: { value: new THREE.Matrix3() }, o: { value: new THREE.Vector2() } }, U3 = { uNp: N.p, uNm: N.m, uNo: N.o }; let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const R = 640, C = [];
+      for (let i = 0; i < 14; i++) { const y = 1 - (i + .5) / 14 * 2, a = i * 2.39996 + .6, q = Math.sqrt(1 - y * y); const c = [q * Math.cos(a), y, q * Math.sin(a)].map(v => v * R * .60), z = R * (.40 + .16 * r()); let l = Math.hypot(c[0], c[1]); if (l < 30) { c[0] += 40; l = Math.hypot(c[0], c[1]); } const need = Math.max(70, z * 1.12 + 62 - l) + 60 * r(); C.push([c, z, [c[0] / l * need, c[1] / l * need, c[2] * .35]]); }
+      this.nucM = []; [2.3, 8.1].forEach((k, j) => { const g = this.inst(rockGeo(k, this.mob ? 10 : 18, 1), [['iA', 4], ['iB', 4]], 7); C.filter((_, i) => i % 2 === j).forEach(([c, z, m], i) => { g.attributes.iA.array.set([...c, z * 1.25], i * 4); g.attributes.iB.array.set([...m, r()], i * 4); }); const m = this.add(A, g, this.mat(Q.nucVS, Q.nucFS, { u: U3 })); m.visible = false; this.nucM.push(m); });
+      const g = this.inst(new THREE.PlaneGeometry(2, 1, 1, 8), [['iA', 4]], 9); for (let i = 0; i < 9; i++) { const y = 1 - (i + .5) / 9 * 2, a = i * 2.39996, q = Math.sqrt(1 - y * y); g.attributes.iA.array.set([q * Math.cos(a), y, q * Math.sin(a) * .5, 1300 + 900 * r()], i * 4); } const m = this.add(A, g, this.mat(Q.jetVS, Q.jetFS, { tr: true, side: DBL, u: U3 }), 3); m.visible = false; this.nucM.push(m); }
+    this.moon(pw, DBL);
     pool('ring', ringGeo(), 24, G.ringFS);
     // элементы игры
     const grid = (nx, f) => { const p = [], ix = []; for (let i = 0; i <= nx; i++) { p.push(...f(i / nx * 2 - 1, 0), ...f(i / nx * 2 - 1, 1)); if (i) { const k = i * 2; ix.push(k - 2, k, k - 1, k - 1, k, k + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; };
@@ -112,24 +128,40 @@ export class Gfx {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); this.tr8 = this.inst(g, [['iK', 4], ['iL', 4], ['iD', 3]], 8); this.add(B, this.tr8, this.mat(H.trailVS, H.trailFS, { tr: true, side: DBL }), 2); }
     { const g = this.inst(new THREE.PlaneGeometry(2, 1).translate(0, .5, 0), [['iA', 4], ['iB', 4]], 90); this.spk = g; this.spi = 0; this.add(B, g, this.mat(H.sparkVS, H.sparkFS, { tr: true, side: DBL }), 4); }
   }
+  // ---- лунная база ----
+  moon(pw, DBL) {
+    const X = Q.propX(''), F = MN.moonFS, W = [13], q = this.mob ? .8 : 1, P = (n, g, c, dd = {}, x = {}) => pw(W, n, g, Math.round(c * q), X, F, { sh: 1, dd: { FARP: 1, ...dd }, ...x });
+    P('mDome', S.moonDome(), 110); P('mHab', S.moonHab(), 130); P('mBox', S.moonBox(), 130); P('mMast', S.moonMast(), 130); P('mDish', S.moonDish(), 50); P('mTow', S.moonTower(), 44); P('mPad', S.moonPad(), 44);
+    P('mBlk1', S.moonBlock(3, +this.mob), 60); P('mBlk2', S.moonBlock(19, +this.mob), 60); P('mRkt', S.rocketGeo(), 100, { RKT: 1 }, { sh: 0 }); P('mPyl', S.moonPylon(), 190); P('mBeam', S.moonBeam(), 100, {}, { up: 0, sh: 0 }); P('mHang', S.moonHangar(), 5, {}, { sh: 0 }); P('mGate', S.moonGate(), 2); P('mCrw', S.moonCrawler(), 6, { DRF: 1 }); P('bRkt', S.rocketGeo(0), 4, { RKT: 1 }); P('mShip', S.moonShip(), 90, { DRF: 1 }, { sh: 0 });
+    // дальние ряды: те же силуэты, но проще, и без теней
+    const no = { sh: 0 }; P('lTow', S.moonTower(1), 250, {}, no); P('lPad', S.moonPad(1), 250, {}, no); P('lRkt', S.rocketGeo(1), 210, { RKT: 1 }, no); P('lBlk1', S.moonBlock(3, 1), 90, {}, no); P('lBlk2', S.moonBlock(19, 1), 90, {}, no);
+    const pl = new THREE.PlaneGeometry(2, 1, 1, 12), sm = new THREE.PlaneGeometry(2, 2);
+    pw(W, 'mSmk', sm, this.mob ? 1000 : 1700, MN.smokeVS, MN.smokeFS, { tr: 1, ord: 4, up: 0 }); pw(W, 'mFlm', pl, 260, MN.flameVS, MN.flameFS, { tr: 1, ord: 5, up: 0 });
+    // грунт: текстура печётся один раз
+    const z = this.mob || this.low ? 1024 : 2048, rt = this.soil = new THREE.WebGLRenderTarget(z, z, { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false }); rt.texture.wrapS = rt.texture.wrapT = THREE.RepeatWrapping; rt.texture.anisotropy = Math.min(8, this.R.capabilities.getMaxAnisotropy()); rt.texture.colorSpace = THREE.NoColorSpace; this.U.uSoil.value = rt.texture;
+    const gp = [], gi = [], rs = [0, 12, 30, 70, 160, 360, 800, 1700, 3400, 6500, 12000], n = 40; for (const r of rs) for (let i = 0; i < n; i++) gp.push(Math.cos(i / n * 6.28318) * r, 0, Math.sin(i / n * 6.28318) * r); for (let j = 0; j < rs.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; gi.push(a, b, a + n, a + n, b, b + n); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); g.setIndex(gi); const m = this.add(this.A, g, this.mat(MN.landVS, MN.landFS, { side: DBL }), .2); m.visible = false; this.own.push([W, m]);
+    { const q = this.add(this.A, this.long[0][0], this.once(this.mat(G.surfVS, G.roadShadFS, { side: DBL, d: { SHD: 1 }, tr: true })), 1); q.visible = false; this.own.push([W, q]); }
+  }
+  soilBake() { if (this._so) return; this._so = 1; const m = new THREE.ShaderMaterial({ vertexShader: H.fsVS, fragmentShader: MN.soilFS, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); const f = this.fsq ||= this.mkFs(); f.m.material = m; this.R.setRenderTarget(this.soil); this.R.render(f.s, this.camera2D); this.R.setRenderTarget(null); }
   // ---- мир и небо ----
-  bakeMat(i) { return this.bakeM[i] ||= new THREE.ShaderMaterial({ vertexShader: bakeVS, fragmentShader: (this.mob || this.low ? '#define MOB\n' : '') + bakeFS(i), uniforms: { uN: { value: this.noise }, uFace: { value: 0 }, uSd: { value: v3(BYID[i].sun) } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); }
-  prewarm(i) { const m = this.bakeMat(i); if (m._w) return; m._w = 1; const s = new THREE.Scene(); s.add(new THREE.Mesh(this.quad, m)); this.R.compileAsync?.(s, this.camera2D).catch(() => {}); }
+  bakeMat(i, ph = 0) { return this.bakeM[i + '_' + ph] ||= new THREE.ShaderMaterial({ vertexShader: bakeVS, fragmentShader: (this.mob || this.low ? '#define MOB\n' : '') + bakeFS(i, ph), uniforms: { ...(i === 13 ? { uEa: this.uEa } : {}), uN: { value: this.noise }, uFace: { value: 0 }, uSd: { value: v3(BYID[i].sun) } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); }
+  prewarm(i, ph = 0) { const m = this.bakeMat(i, ph); if (m._w) return; m._w = 1; const s = new THREE.Scene(); s.add(new THREE.Mesh(this.quad, m)); this.R.compileAsync?.(s, this.camera2D).catch(() => {}); }
   // заранее собрать шейдеры предметов будущего мира, чтобы не было рывка на портале
-  prewarmProps(i) { if ((this.pwd ||= {})[i]) return; this.pwd[i] = 1; const s = new THREE.Scene(); for (const [w, m] of this.own) if (w.includes(i)) { const c = new THREE.Mesh(m.geometry, m.material); c.frustumCulled = false; s.add(c); } if (s.children.length) this.R.compileAsync?.(s, this.cam).catch(() => {}); }
-  startBake(i, slot) { this.job = { i, slot, f: 0, t: 0, n: Math.max(1, Math.round(this.cube / (i === 2 || i > 6 ? 128 : 256))), done: false }; }
+  prewarmProps(i) { if (i === 13) this.soilBake(); if ((this.pwd ||= {})[i]) return; this.pwd[i] = 1; const s = new THREE.Scene(); for (const [w, m] of this.own) if (w.includes(i)) { const c = new THREE.Mesh(m.geometry, m.material); c.frustumCulled = false; s.add(c); } if (s.children.length) this.R.compileAsync?.(s, this.cam).catch(() => {}); }
+  startBake(i, slot, ph = 0) { if (slot === 2) this.cubes[2] ||= this.mkCube(Math.min(this.cube, this.mob || this.low ? 768 : 1024)); this.job = { i, slot, ph, f: 0, t: 0, n: Math.max(1, Math.round(this.cubes[slot].width / (i === 2 || i > 6 ? 128 : 256))), done: false }; }
   bakeStep(k = 1) {
-    const j = this.job; if (!j || j.done) return 1; const rt = this.cubes[j.slot], m = this.bakeMat(j.i), z = this.cube / j.n; this.fsq ||= this.mkFs(); this.fsq.m.material = m;
+    const j = this.job; if (!j || j.done) return 1; if (j.i === 13 && !this.eOk && (j.w = (j.w || 0) + 1) < 900) return 0; const rt = this.cubes[j.slot], m = this.bakeMat(j.i, j.ph), z = rt.width / j.n; this.fsq ||= this.mkFs(); this.fsq.m.material = m;
     while (k-- > 0 && !j.done) {
-      const lastT = j.f === 5 && j.t === j.n * j.n - 1; rt.texture.generateMipmaps = lastT || !rt._i; m.uniforms.uFace.value = j.f; rt.scissorTest = true; rt.viewport.set(0, 0, this.cube, this.cube); rt.scissor.set((j.t % j.n) * z, Math.floor(j.t / j.n) * z, z, z);
+      const lastT = j.f === 5 && j.t === j.n * j.n - 1; rt.texture.generateMipmaps = lastT || !rt._i; m.uniforms.uFace.value = j.f; rt.scissorTest = true; rt.viewport.set(0, 0, rt.width, rt.width); rt.scissor.set((j.t % j.n) * z, Math.floor(j.t / j.n) * z, z, z);
       this.R.setRenderTarget(rt, j.f); this.R.render(this.fsq.s, this.camera2D); rt._i = 1; if (++j.t >= j.n * j.n) { j.t = 0; if (++j.f > 5) j.done = true; }
     }
     this.R.setRenderTarget(null); return (j.f * j.n * j.n + j.t) / (6 * j.n * j.n);
   }
   mkFs() { const s = new THREE.Scene(), m = new THREE.Mesh(this.quad); m.frustumCulled = false; s.add(m); return { s, m }; }
-  setWorlds(a, b) { this.cw = [a, b]; const U = this.U; [a, b].forEach((w, k) => { U.uSun.value[k].fromArray(w.sun); U.uSunC.value[k].fromArray(w.sunC); U.uA1.value[k].fromArray(w.a1); U.uA2.value[k].fromArray(w.a2); U.uFog.value[k].fromArray(w.fog); U.uAmb.value[k] = w.amb; U.uWk.value[k] = w.id; }); for (const [w, m] of this.own) m.visible = w.includes(a.id) || w.includes(b.id); U.uEnv0.value = this.cubes[this.cur].texture; U.uEnv1.value = this.cubes[1 - this.cur].texture; }
+  setWorlds(a, b) { this.cw = [a, b]; if (a.id === 13 || b.id === 13) this.soilBake(); const U = this.U; [a, b].forEach((w, k) => { U.uSun.value[k].fromArray(w.sun); U.uSunC.value[k].fromArray(w.sunC); U.uA1.value[k].fromArray(w.a1); U.uA2.value[k].fromArray(w.a2); U.uFog.value[k].fromArray(w.fog); U.uAmb.value[k] = w.amb; U.uWk.value[k] = w.id; }); for (const [w, m] of this.own) m.visible = w.includes(a.id) || w.includes(b.id); U.uEnv0.value = this.cubes[this.cur].texture; U.uEnv1.value = this.cubes[1 - this.cur].texture; }
   // ---- предметы ----
-  prop(name, s, x, y, seed, b, c, f = 0) { const p = this.pools[name], g = p.g.attributes; let i = p.i; for (let k = 0; k < p.cap && p.abs[i] > this.keep; k++) i = p.rev ? (i + p.cap - 1) % p.cap : (i + 1) % p.cap; if (p.abs[i] > this.keep) return; g.iA.array.set([((s % 19200) + 19200) % 19200, x, y, seed], i * 4); g.iB.array.set(b, i * 4); g.iC.array.set(c, i * 3); g.iF.array[i] = f; g.iF.needsUpdate = true; p.abs[i] = s; p.i = p.rev ? (i + p.cap - 1) % p.cap : (i + 1) % p.cap; p.g.instanceCount = p.top = Math.max(p.top, i + 1); g.iA.needsUpdate = g.iB.needsUpdate = g.iC.needsUpdate = true; }
+  prop(name, s, x, y, seed, b, c, f = 0) { const p = this.pools[name], g = p.g.attributes; let i = p.i; for (let k = 0; k < p.cap && p.abs[i] > this.keep; k++) i = p.rev ? (i + p.cap - 1) % p.cap : (i + 1) % p.cap; if (p.abs[i] > this.keep) { if (self.__DBG) (self.__drop ||= {})[name] = (self.__drop[name] || 0) + 1; return; } g.iA.array.set([((s % 19200) + 19200) % 19200, x, y, seed], i * 4); g.iB.array.set(b, i * 4); g.iC.array.set(c, i * 3); g.iF.array[i] = f; g.iF.needsUpdate = true; p.abs[i] = s; p.i = p.rev ? (i + p.cap - 1) % p.cap : (i + 1) % p.cap; p.g.instanceCount = p.top = Math.max(p.top, i + 1); g.iA.needsUpdate = g.iB.needsUpdate = g.iC.needsUpdate = true; }
   // дальняя часть дороги позади рисуется только внутри петель и спиралей
   setBack(m) { this.U.uBk.value = m; for (const [g, n] of this.long) g.setDrawRange(m > 141 ? 0 : n, Infinity); }
   sweep(s) { this.keep = s; for (const k in this.pools) { const p = this.pools[k], a = p.g.attributes.iC; let ch = false; for (let i = 0; i < p.cap; i++) if (p.abs[i] > -1e8 && p.abs[i] < s) { p.abs[i] = -1e9; a.array[i * 3] = a.array[i * 3 + 1] = a.array[i * 3 + 2] = 0; ch = true; } if (ch) a.needsUpdate = true; p.g.instanceCount = p.top; } }
@@ -152,24 +184,27 @@ export class Gfx {
     this.R.setPixelRatio(1); this.R.setSize(W, Hh, false); this.U.uAsp.value = W / Hh; this.uPx.value = Math.max(.75, Hh / 900);
     [this.rA, this.rB, this.rF, ...(this.bl || [])].forEach(t => { t?.depthTexture?.dispose(); t?.dispose(); });
     const hf = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
-    const dt = new THREE.DepthTexture(W, Hh, THREE.UnsignedIntType); dt.minFilter = dt.magFilter = THREE.NearestFilter;
-    this.rA = new THREE.WebGLRenderTarget(W, Hh, { ...hf, samples: this.samples, depthTexture: dt, depthBuffer: true }); this.rB = new THREE.WebGLRenderTarget(W, Hh, { ...hf, samples: this.samples, depthBuffer: true });
+    const dt = new THREE.DepthTexture(W, Hh, THREE.UnsignedInt248Type); dt.format = THREE.DepthStencilFormat; dt.minFilter = dt.magFilter = THREE.NearestFilter;
+    this.rA = new THREE.WebGLRenderTarget(W, Hh, { ...hf, samples: this.samples, depthTexture: dt, depthBuffer: true, stencilBuffer: true }); this.rB = new THREE.WebGLRenderTarget(W, Hh, { ...hf, samples: this.samples, depthBuffer: true });
     this.rF = this.samples ? null : new THREE.WebGLRenderTarget(W, Hh, { minFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
     this.bl = []; let a = W, b = Hh; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.bl.push(new THREE.WebGLRenderTarget(a, b, { ...hf, depthBuffer: false })); } this.has = false;
   }
   pass(m, rt) { this.fs.m.material = m; this.R.setRenderTarget(rt); this.R.render(this.fs.s, this.camera2D); }
   // dO: сдвиг начала координат с прошлого кадра
+  prime() { const { cam } = this; cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); this.pvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.has = true; }
   render(st) {
-    const { R, cam, U } = this; cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.uIVP.value.copy(this.vp).invert(); U.uCam.value.copy(cam.position);
+    const { R, cam, U } = this, ac = st.acc; if (ac) { const e = cam.projectionMatrix.elements; e[8] += ac.x * 2 / this.w; e[9] += ac.y * 2 / this.h; } cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.uIVP.value.copy(this.vp).invert(); U.uCam.value.copy(cam.position);
     if (!this.has) { this.pvp.copy(this.vp); this.has = true; } const pv = this.mBlur.uniforms.uPVP.value; pv.copy(this.pvp).multiply(this.tm.makeTranslation(st.dO.x, st.dO.y, st.dO.z));
-    R.info.reset(); R.setClearColor(0, 1); R.setRenderTarget(this.rA); R.clear(true, true, false); R.render(this.A, cam); this.calls = R.info.render.calls; this.tris = R.info.render.triangles;
+    R.info.reset(); R.setClearColor(0, 1); R.setRenderTarget(this.rA); R.clear(true, true, true); R.render(this.A, cam); this.calls = R.info.render.calls; this.tris = R.info.render.triangles;
     const b = this.mBlur.uniforms; b.tC.value = this.rA.texture; b.tD.value = this.rA.depthTexture; b.uSh.value = st.dt > 0 ? Math.min(3, (st.shut || .018) / st.dt) : 0; b.uMax.value = st.maxBlur || .075;
     R.setRenderTarget(this.rB); R.clear(true, true, false); this.pass(this.mBlur, this.rB); R.render(this.B, cam);
-    const d = this.mDown.uniforms; let src = this.rB; this.bl.forEach((t, i) => { d.tC.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uFirst.value = i ? 0 : 1; this.pass(this.mDown, t); src = t; });
+    let hdr = this.rB; if (ac) { if (!this.rH) { this.rH = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }); const m = this.mAcc = new THREE.ShaderMaterial({ vertexShader: H.fsVS, fragmentShader: 'varying vec2 vUv;uniform sampler2D tC;uniform float uK;void main(){gl_FragColor=vec4(min(textureLod(tC,vUv,0.).rgb,vec3(60.))*uK,1.);}', uniforms: { tC: { value: null }, uK: { value: 1 } }, depthTest: false, depthWrite: false }); m.blending = THREE.CustomBlending; m.blendSrc = m.blendDst = THREE.OneFactor; m.blendEquation = THREE.AddEquation; }
+      if (this.rH.width !== this.w || this.rH.height !== this.h) this.rH.setSize(this.w, this.h); if (!ac.i) { R.setRenderTarget(this.rH); R.setClearColor(0, 0); R.clear(true, false, false); R.setClearColor(0, 1); } this.mAcc.uniforms.tC.value = this.rB.texture; this.mAcc.uniforms.uK.value = 1 / ac.n; this.pass(this.mAcc, this.rH); this.pvp.copy(this.vp); if (ac.i < ac.n - 1) return; hdr = this.rH; }
+    const d = this.mDown.uniforms; let src = hdr; this.bl.forEach((t, i) => { d.tC.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uFirst.value = i ? 0 : 1; this.pass(this.mDown, t); src = t; });
     const up = this.mUp.uniforms; for (let i = this.bl.length - 1; i > 0; i--) { up.tC.value = this.bl[i].texture; up.uPx.value.set(1 / this.bl[i].width, 1 / this.bl[i].height); up.uK.value = .95; this.pass(this.mUp, this.bl[i - 1]); }
-    const c = this.mComp.uniforms; c.tC.value = this.rB.texture; c.tB.value = this.bl[0].texture; c.tD.value = this.rA.depthTexture; c.uAb.value = st.ab || 0; c.uFl.value = st.flash || 0; c.uTime.value = U.uT.value; c.uExp.value = st.exp || 1; c.uVg.value = st.vg ?? .5;
+    const c = this.mComp.uniforms; c.tC.value = hdr.texture; c.tB.value = this.bl[0].texture; c.tD.value = this.rA.depthTexture; c.uAb.value = st.ab || 0; c.uFl.value = st.flash || 0; c.uTime.value = U.uT.value; c.uExp.value = st.exp || 1; c.uVg.value = st.vg ?? .5;
     const w = this.cw[0], s = new V3().fromArray(w.sun); const q = s.clone().multiplyScalar(5000).add(cam.position).project(cam); const fw = s.dot(new V3(0, 0, -1).applyQuaternion(cam.quaternion)); const on = w.flare && fw > .05 && Math.abs(q.x) < 1.15 && Math.abs(q.y) < 1.15; c.uSunP.value.set(q.x * .5 + .5, q.y * .5 + .5, on ? w.flare : 0); c.uSunCol.value.fromArray(w.sunC).multiplyScalar(.3);
-    if (this.rF) { this.pass(this.mComp, this.rF); this.mFx.uniforms.tC.value = this.rF.texture; this.mFx.uniforms.uPx.value.set(1 / this.w, 1 / this.h); this.pass(this.mFx, null); } else this.pass(this.mComp, null);
+    if (this.rF && !ac) { this.pass(this.mComp, this.rF); this.mFx.uniforms.tC.value = this.rF.texture; this.mFx.uniforms.uPx.value.set(1 / this.w, 1 / this.h); this.pass(this.mFx, null); } else this.pass(this.mComp, null);
     this.pvp.copy(this.vp);
   }
 }
@@ -179,10 +214,10 @@ function carGeo(d) {
   const P = Float32Array.from(b64(d.p, Int16Array), v => v / 32767 * 3), N = Float32Array.from(b64(d.n, Int8Array), v => v / 127), C = Float32Array.from(b64(d.c, Uint8Array), v => v / 255), Q = Float32Array.from(b64(d.q, Uint8Array), v => v / 255);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4)); g.setAttribute('aQ', new THREE.BufferAttribute(Q, 4)); g.setAttribute('aM', new THREE.BufferAttribute(Float32Array.from(b64(d.m, Uint8Array)), 1)); g.setIndex(new THREE.BufferAttribute(b64(d.i, d.w === 2 ? Uint16Array : Uint32Array), 1)); return g;
 }
-function rockGeo(seed, det) {
+function rockGeo(seed, det, sharp = 0) { // sharp: обломок, сколотый плоскостями
   const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, v = new V3(); const h = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 53.3) * 43758.5453; return s - Math.floor(s); };
   const n = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = x - i, a = y - j, b = z - k, u = f * f * (3 - 2 * f), w = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b), L = (p, q, r) => p + (q - p) * r; return L(L(L(h(i, j, k), h(i + 1, j, k), u), L(h(i, j + 1, k), h(i + 1, j + 1, k), u), w), L(L(h(i, j, k + 1), h(i + 1, j, k + 1), u), L(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), u), w), t); };
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let r = .62, a = .55, f = 1.35; for (let o = 0; o < 4; o++) { const q = n(v.x * f + seed, v.y * f, v.z * f); r += a * (o === 1 ? 1 - Math.abs(q * 2 - 1) : q); a *= .46; f *= 2.1; } v.multiplyScalar(r * .82); p.setXYZ(i, v.x, v.y, v.z); }
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let r = .62, a = .55, f = 1.35; for (let o = 0; o < 4; o++) { const q = n(v.x * f + seed, v.y * f, v.z * f); r += a * (o === 1 ? 1 - Math.abs(q * 2 - 1) : q); a *= .46; f *= 2.1; } if (sharp) for (let c = 0; c < 11; c++) { const x = h(c, 1, 2) * 2 - 1, y = h(c, 3, 4) * 2 - 1, z = h(c, 5, 6) * 2 - 1, l = Math.hypot(x, y, z) || 1, q = (v.x * x + v.y * y + v.z * z) / l, lim = .42 + .45 * h(c, 7, 8); if (q > .05) r = Math.min(r, lim / q * (1 + (r - 1) * .15)); } v.multiplyScalar(r * .82); p.setXYZ(i, v.x, v.y, v.z); }
   g.deleteAttribute('uv'); g.deleteAttribute('normal'); // сшить вершины и сгладить
   const m = new Map(), P = [], I = []; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(x => Math.round(x * 1e4)).join(); let j = m.get(k); if (j === undefined) { j = P.length / 3; m.set(k, j); P.push(p.getX(i), p.getY(i), p.getZ(i)); } I.push(j); }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setIndex(I); o.computeVertexNormals(); return o;

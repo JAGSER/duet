@@ -1,5 +1,6 @@
 import { NOISE } from './glsl.js';
 import { CITY, NEW, SKY2 } from './worlds2.js';
+import { SHOW, SKY3 } from './worlds3.js';
 // Миры: небо каждого рисуется один раз в кубическую карту (HDR, с планетами), альфа = видимость звёзд.
 const d = (yaw, pitch) => { yaw *= Math.PI / 180; pitch *= Math.PI / 180; return [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)]; };
 // yaw>0 вправо от направления трассы
@@ -11,6 +12,7 @@ export const WORLDS = [
   { id: 4, name: 'Звезда', sub: 'край короны', sun: d(17, 15), sunC: [5.0, 2.3, .8], a1: [1.5, .32, .03], a2: [1.4, .85, .25], fog: [.5, .13, .02, .00016], amb: .8, exp: .88, star: .4, flare: 0, cols: ['#7a1c02', '#ffb03a'] },
   { id: 6, name: 'Чёрная дыра', sub: 'горизонт событий', sun: d(12, 15), sunC: [2.8, 1.7, .9], a1: [1.45, .5, .06], a2: [.25, .5, 1.4], fog: [.05, .025, .015, .00006], amb: 1.5, exp: 1.08, star: 1, flare: 0, cols: ['#1c0d06', '#ff9a3c'] },
   ...NEW,
+  ...SHOW.filter(w => !w.off || self.__DBG?.all),
 ];
 
 export const BYID = Object.fromEntries(WORLDS.map(w => [w.id, w]));
@@ -141,7 +143,7 @@ vec3 sky(vec3 d){vec3 C=uSd;float D0=20.;vec3 o=-C*D0;
   vis=0.;if(!cap)col+=T*back(normalize(mix(normalize(v),d,smoothstep(11.,18.,ip))));
   float a=ip;col+=vec3(1.,.5,.2)*.05*exp(-a*.16);return col;}`;
 
-for (const k in SKY2) SKY[k] = SKY2[k];
+for (const k in SKY2) SKY[k] = SKY2[k]; for (const k in SKY3) SKY[k] = SKY3[k];
 export const bakeVS = `varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.,1.);}`;
-export const bakeFS = i => COMMON + SKY[i] + /* glsl */`
+export const bakeFS = (i, ph = 0) => `#define PH ${ph}\n` + COMMON + SKY[i] + /* glsl */`
 void main(){vec3 c=max(sky(fdir()),0.);c=sqrt(c/(1.+c));float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)/255.,clamp(vis,0.,1.));}`;
